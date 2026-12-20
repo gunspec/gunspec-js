@@ -2,6 +2,15 @@
 
 All notable changes to `@buun_group/gunspec-sdk`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows [Semantic Versioning](https://semver.org/).
 
+## 0.18.1 (2026-12-20)
+
+
+### Fixed
+
+* **sdk:** python types mirror the spec, and the TypeScript SDK goes to 0.18.0 (67d69c3)
+* **sdk:** typeScript types carry nonFirearm and credit, so 0.18.0 can publish (82f88f7)
+* **sdk:** typeScript types carry nonFirearm and credit, so 0.18.0 can publish (f97baa2)
+
 ## 0.18.0 (2026-12-20)
 
 

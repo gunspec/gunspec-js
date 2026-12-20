@@ -12722,7 +12722,7 @@ export interface operations {
                         data: {
                             /**
                              * @description Firearms in the catalog.
-                             * @example 8757
+                             * @example 8749
                              */
                             total_firearms?: number;
                             /**
@@ -12903,7 +12903,7 @@ export interface operations {
                         data: {
                             /**
                              * @description Total records matching the query across every page.
-                             * @example 8757
+                             * @example 8749
                              */
                             total?: number;
                             /**
@@ -13671,7 +13671,7 @@ export interface operations {
                             firearms?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8757
+                                 * @example 8749
                                  */
                                 total?: number;
                                 /**
@@ -13687,7 +13687,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8757
+                                         * @example 8749
                                          */
                                         filled?: number;
                                         /**
@@ -13702,7 +13702,7 @@ export interface operations {
                             calibers?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8757
+                                 * @example 8749
                                  */
                                 total?: number;
                                 /**
@@ -13718,7 +13718,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8757
+                                         * @example 8749
                                          */
                                         filled?: number;
                                         /**
@@ -13733,7 +13733,7 @@ export interface operations {
                             manufacturers?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8757
+                                 * @example 8749
                                  */
                                 total?: number;
                                 /**
@@ -13749,7 +13749,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8757
+                                         * @example 8749
                                          */
                                         filled?: number;
                                         /**
@@ -13860,7 +13860,7 @@ export interface operations {
                                 entity?: string;
                                 /**
                                  * @description How many records that catalog holds.
-                                 * @example 8757
+                                 * @example 8749
                                  */
                                 total?: number;
                                 /** @description Keyed by kind: `silhouette`, `photo`, `render`, `model`, `schematic`. Each carries `records`, `assets` and `coveragePct`. */
