@@ -49,11 +49,32 @@ Security defaults you get without asking:
 - **An id of `''`, `.` or `..` throws `InvalidArgumentError`** before any request, because URL parsing would otherwise send the call to a different endpoint.
 - **`Retry-After` is honoured, and bounded.** A 429 or 503 that asks for a wait longer than `maxRetryAfterMs` (30 seconds by default) is surfaced instead of slept through. That covers a spent daily or monthly allowance (`DAILY_CAP_EXCEEDED`, `MCP_DAILY_CAP_EXCEEDED`, `MONTHLY_CAP_EXCEEDED`): the reset is hours or weeks away, so the error comes straight back with it (`error.dailyReset`, `error.monthlyReset`). When the reset is inside `maxRetryAfterMs`, a call refused a second before midnight waits the second and succeeds. A call made after a refusal is refused too (it does not spend the month), and a free key that keeps calling is paused (`PermissionError` with the reason `KEY_ON_HOLD`, never retried; `error.retryAfter` is the seconds until the pause ends, and a paid plan lifts it at once).
 
+## Connecting a person's account (OAuth)
+
+An app registered with GunSpec can act for a person who connects their account, at that person's plan and limits. `@buun_group/gunspec-sdk/oauth` holds the flow (OAuth 2.1, PKCE S256, `client_secret_basic`), on `fetch` and Web Crypto alone. The token calls need the app's secret, so run them on a server.
+
+```typescript
+import { GunSpec } from '@buun_group/gunspec-sdk';
+import { authorizeUrl, createPkce, exchangeCode, parseRedirect, readUserinfo, refreshToken, revokeToken } from '@buun_group/gunspec-sdk/oauth';
+
+const pkce = await createPkce();
+const { url, state } = authorizeUrl({ clientId, redirectUri, scopes: ['catalog.read'], codeChallenge: pkce.challenge });
+// Send the browser to `url`; keep `state` and `pkce.verifier` for the callback.
+
+const code = parseRedirect(callbackUrl, state);           // checks state and iss
+const tokens = await exchangeCode({ clientId, clientSecret, code, redirectUri, codeVerifier: pkce.verifier });
+const me = await readUserinfo({ accessToken: tokens.accessToken }); // sub, email, name, plan, usage
+
+const gunspec = new GunSpec({ accessToken: tokens.accessToken });   // Authorization: Bearer gsat_...
+```
+
+An access token lasts an hour; `refreshToken()` returns a new pair, and the refresh token it was given stops working (sending it again ends the connection). `revokeToken()` with the refresh token disconnects. Every refusal is a `GunSpecOAuthError` with `error`, `description` and `status`. `accessToken` takes only an access token: a `gsk_` key, or both credentials at once, throws `ConfigurationError`.
+
 ## Resources
 
 | Resource | Methods |
 |----------|---------|
-| `client.firearms` | `list`, `get`, `search`, `resolve`, `resolveMany`, `compare`, `gameMeta`, `actionTypes`, `filterOptions`, `random`, `top`, `headToHead`, `byFeature`, `byAction`, `byMaterial`, `byDesigner`, `powerRating`, `timeline`, `byConflict`, `popular`, `getVariants`, `getImages`, `getSchematics`, `getGameStats`, `getDimensions`, `getUsers`, `getFamilyTree`, `getSimilar`, `getAdoptionMap`, `getGameProfile`, `getSilhouette`, `calculate`, `load`, `mediaCatalog`, `listMedia`, `getMedia`, `downloadMedia`, `getImageAsset`, `getModel`, `getOffers`, `getInterfaces`, `getAttachments`, `listAutoPaging` |
+| `client.firearms` | `list`, `get`, `search`, `resolve`, `resolveMany`, `compare`, `gameMeta`, `actionTypes`, `filterOptions`, `random`, `top`, `headToHead`, `byFeature`, `byAction`, `byMaterial`, `byDesigner`, `powerRating`, `timeline`, `byConflict`, `popular`, `getVariants`, `getImages`, `getSchematics`, `getGameStats`, `getDimensions`, `getUsers`, `getFamilyTree`, `getSimilar`, `getAdoptionMap`, `getGameProfile`, `getSilhouette`, `calculate`, `load`, `mediaCatalog`, `listMedia`, `getMedia`, `downloadMedia`, `getImageAsset`, `summary`, `getModel`, `getOffers`, `getInterfaces`, `getAttachments`, `listAutoPaging` |
 | `client.manufacturers` | `list`, `get`, `getFirearms`, `getTimeline`, `getStats`, `listAutoPaging` |
 | `client.calibers` | `list`, `get`, `compare`, `ballistics`, `getFirearms`, `getParentChain`, `getFamily`, `getAmmunition`, `listAutoPaging` |
 | `client.categories` | `list`, `getFirearms` |
@@ -75,6 +96,8 @@ Security defaults you get without asking:
 | `client.support` | `create`, `list`, `get`, `reply` |
 | `client.webhooks` | `list`, `create`, `get`, `update`, `delete`, `test` |
 | `client.usage` | `get` |
+| `client.changes` | `list`, `listAutoPaging`, `listMine`, `listMineAutoPaging` |
+| `client.releases` | `list`, `listAutoPaging` |
 
 `client.http` is the underlying `HttpClient` for a path the resources do not cover yet.
 
@@ -252,7 +275,7 @@ const result = await executeTool(new GunSpec(), 'gunspec_get_firearm', { id: 'ak
 
 ### Workflows
 
-Five tools make several SDK calls and return one compact, combined answer, so an agent spends one turn where it would otherwise spend several. They are listed first in `GUNSPEC_TOOLS` and exported together as `WORKFLOW_TOOLS`.
+Six tools make several SDK calls and return one compact, combined answer, so an agent spends one turn where it would otherwise spend several. They are listed first in `GUNSPEC_TOOLS` and exported together as `WORKFLOW_TOOLS`.
 
 | Tool | Plan | Most requests | Replaces |
 |---|---|---|---|
@@ -261,6 +284,7 @@ Five tools make several SDK calls and return one compact, combined answer, so an
 | `gunspec_what_fits` | Studio | 2 | resolve, attachments with offers |
 | `gunspec_cartridge_profile` | Explorer | 5 | caliber get or search, firearms, family, ammunition |
 | `gunspec_load_compare` | Builder | 9 (up to 8 loads) | ammunition list, one ballistics call per load |
+| `gunspec_firearm_image` | Builder | 3 | media list, then the picture's bytes at the largest size under `maxBytes`, as base64 |
 
 ```typescript
 const identified = await executeTool(new GunSpec(), 'gunspec_identify_firearm', { name: 'Glock 17' });

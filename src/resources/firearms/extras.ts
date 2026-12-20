@@ -15,6 +15,8 @@ import type {
   FirearmAttachmentsParams,
   FirearmInterfaces,
   FirearmMedia,
+  FirearmSummary,
+  FirearmSummaryParams,
   GetFirearmMediaParams,
   ImageAsset,
   ImageAssetParams,
@@ -75,6 +77,14 @@ export function downloadMedia(
   params?: GetFirearmMediaParams,
 ): Promise<RawResponse> {
   return client.getBytes(`${slug(id)}/media/${pathSegment(selector)}`, { ...params, format: 'raw' });
+}
+
+/**
+ * A short factual paragraph and up to five hashtags for a social post, built
+ * from the record by template. Capacity, weight and length need Builder.
+ */
+export function summary(client: HttpClient, id: string, params?: FirearmSummaryParams): Promise<APIResponse<FirearmSummary>> {
+  return client.get<FirearmSummary>(`${slug(id)}/summary`, params);
 }
 
 /** One image as a base64 data URI, for embedding without a second request. Builder. */

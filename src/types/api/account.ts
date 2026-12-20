@@ -90,6 +90,11 @@ export interface CreateWebhookEndpointParams {
   description?: string;
   /** Event types to subscribe to (at least one). */
   events: string[];
+  /**
+   * Firearm ids to follow: the firearm events and `media.created` arrive for
+   * these only (`firearm.created` always arrives). Omit to follow every firearm.
+   */
+  firearmIds?: string[];
 }
 
 /**
@@ -104,6 +109,8 @@ export interface UpdateWebhookEndpointParams {
   events?: string[];
   /** Whether the endpoint is active. */
   active?: boolean;
+  /** Firearm ids to follow, or null to follow every firearm again. */
+  firearmIds?: string[] | null;
 }
 
 /**

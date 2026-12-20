@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GUNSPEC_TOOLS, getTool, executeTool } from '../../src/tools';
-import { PermissionError } from '../../src/core/errors';
+import { BadRequestError, NotFoundError, PermissionError } from '../../src/core/errors';
 import type { GunSpec } from '../../src/client';
 
 /**
@@ -47,7 +47,12 @@ const FULL: Record<string, Handler> = {
   'firearms.resolve': (q) => resolved(String(q).toLowerCase().replace(/\s+/g, '-')),
   'firearms.get': (id) => firearm(String(id)),
   'firearms.getVariants': () => ({ data: [{ id: 'v1', name: 'V1' }] }),
-  'firearms.listMedia': () => ({ data: [{ kind: 'photo', url: 'u' }] }),
+  'firearms.listMedia': () => ({ data: [{ id: 1, kind: 'photo', mimeType: 'image/jpeg', url: 'u', width: 10, height: 10, alt: null, credit: { source: null, author: null, sourceUrl: null, license: null } }] }),
+  /* Over any limit, from the API's own route: the widest path, which asks again for the thumbnail. */
+  'firearms.downloadMedia': (_id, _selector, params) =>
+    (params as { size?: string }).size === 'thumb'
+      ? { body: new Uint8Array(10), contentType: 'image/jpeg', url: 'https://api.gunspec.io/v1/firearms/x/media/1?size=thumb', requestId: 'r', headers: new Headers() }
+      : { body: new Uint8Array(400_000), contentType: 'image/jpeg', url: 'https://api.gunspec.io/v1/firearms/x/media/1', requestId: 'r', headers: new Headers() },
   'firearms.compare': (params) => {
     const ids = String((params as { ids: string }).ids).split(',');
     return { data: { items: ids.map((id) => firearm(id).data), deltas: [{ field: 'weightEmptyG', values: ids.map((_, i) => 600 + i), min: 600, max: 600 + ids.length - 1, percentDiff: 1 }] } };
@@ -76,6 +81,7 @@ const WIDEST: Record<string, Record<string, unknown>> = {
   gunspec_what_fits: { firearm: 'AK-74M', category: 'optic' },
   gunspec_cartridge_profile: { caliber: '.308 Winchester' },
   gunspec_load_compare: { caliber_id: '9mm', limit: 50, distances: [0, 50, 100] },
+  gunspec_firearm_image: { id: 'glock-g19', kind: 'render', maxBytes: 350_000 },
 };
 
 const workflows = GUNSPEC_TOOLS.filter((tool) => tool.kind === 'workflow');
@@ -196,5 +202,123 @@ describe('gunspec_compare_by_name', () => {
     const result = (await executeTool(client, 'gunspec_compare_by_name', { names: ['ak-47', 'm4a1'] })) as Leaders;
     expect(result.leaders.lightest?.id).toBe('m4a1');
     expect(result.leaders.lightest?.tiedWith).toEqual([]);
+  });
+});
+
+describe('gunspec_firearm_image', () => {
+  const credit = { source: 'AI generated', author: 'GunSpec', sourceUrl: null, license: 'GunSpec generated' };
+  const item = (id: number, kind: string, mimeType: string | null, extra: Record<string, unknown> = {}) => ({
+    id, kind, mimeType, url: `https://api.gunspec.io/v1/firearms/glock-g19/media/${id}`, width: 1536, height: 1024, alt: `${kind} ${id}`, credit, ...extra,
+  });
+  /* A real VP8X header for a 400 x 267 WebP: what a render's thumbnail starts with. */
+  const webp400 = Uint8Array.from([
+    0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58,
+    0x0a, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x8f, 0x01, 0x00, 0x0a, 0x01, 0x00,
+  ]);
+  const file = (body: Uint8Array, contentType = 'image/webp', url = 'https://api.gunspec.io/v1/firearms/glock-g19/media/6586') =>
+    ({ body, contentType, url, requestId: 'req', headers: new Headers() });
+  const run = (answers: Record<string, Handler>, args: Record<string, unknown>) => {
+    const recorded = recordingClient(answers);
+    return { ...recorded, result: executeTool(recorded.client, 'gunspec_firearm_image', args) };
+  };
+
+  it('is a builder workflow with read-only annotations and the fixed name', () => {
+    const tool = getTool('gunspec_firearm_image');
+    expect(tool?.kind).toBe('workflow');
+    expect(tool?.tier).toBe('builder');
+    expect(tool?.title).toBe('Get a firearm picture');
+    expect(tool?.readOnly).toBe(true);
+    expect(tool?.inputSchema.properties.maxBytes).toMatchObject({ type: 'integer', maximum: 350_000, default: 350_000 });
+  });
+
+  it('returns the first render, the size the API chose and the header\'s pixel size', async () => {
+    const downloads: unknown[] = [];
+    const { result } = run({
+      'firearms.listMedia': () => ({ data: [item(1471, 'silhouette', 'image/svg+xml'), item(6586, 'render', 'image/webp'), item(6590, 'render', 'image/webp')] }),
+      'firearms.downloadMedia': (...args) => { downloads.push(args); return file(webp400); },
+    }, { id: 'glock-g19', maxBytes: 20_000 });
+    const image = (await result) as Record<string, unknown>;
+    expect(downloads).toEqual([['glock-g19', 6586, { max_bytes: 20_000 }]]);
+    expect(image).toEqual({
+      firearmId: 'glock-g19',
+      imageId: 6586,
+      kind: 'render',
+      mimeType: 'image/webp',
+      width: 400,
+      height: 267,
+      bytes: webp400.length,
+      data: btoa(String.fromCharCode(...webp400)),
+      alt: 'render 6586',
+      credit: { author: 'GunSpec', source: 'AI generated', sourceUrl: null, license: 'GunSpec generated' },
+      rights: null,
+    });
+  });
+
+  it('carries the item\'s sourceUrl and rights, so a caller decides from rights.republish', async () => {
+    const rights = { owner: 'third_party', republish: 'with_credit', license: 'CC BY-SA 4.0' };
+    const { result } = run({
+      'firearms.listMedia': () => ({
+        data: [item(9, 'photo', 'image/jpeg', { credit: { source: 'Wikimedia Commons', author: 'Jane', sourceUrl: 'https://commons.example/x', license: 'CC BY-SA 4.0' }, rights })],
+      }),
+      'firearms.downloadMedia': () => file(webp400),
+    }, { id: 'glock-g19' });
+    const image = (await result) as { credit: Record<string, unknown>; rights: unknown };
+    expect(image.credit.sourceUrl).toBe('https://commons.example/x');
+    expect(image.rights).toEqual(rights);
+  });
+
+  it('falls back to a photograph when there is no render, and never offers the silhouette', async () => {
+    const { result, calls } = run({
+      'firearms.listMedia': () => ({ data: [item(1, 'silhouette', 'image/svg+xml'), item(2, 'photo', 'image/jpeg')] }),
+      'firearms.downloadMedia': () => file(Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x01, 0x2c, 0x02, 0x58, 0x03]), 'image/jpeg'),
+    }, { id: 'glock-g19' });
+    const image = (await result) as { imageId: number; kind: string; width: number; height: number; mimeType: string };
+    expect(image).toMatchObject({ imageId: 2, kind: 'photo', mimeType: 'image/jpeg', width: 600, height: 300 });
+    expect(calls).toEqual(['firearms.listMedia', 'firearms.downloadMedia']);
+  });
+
+  it('prefers a photograph when asked, and falls back to a render', async () => {
+    const pick = async (data: unknown[]) => {
+      const { result } = run({ 'firearms.listMedia': () => ({ data }), 'firearms.downloadMedia': () => file(webp400) }, { id: 'x', kind: 'photo' });
+      return ((await result) as { imageId: number }).imageId;
+    };
+    expect(await pick([item(1, 'render', 'image/webp'), item(2, 'photo', 'image/jpeg')])).toBe(2);
+    expect(await pick([item(1, 'render', 'image/webp')])).toBe(1);
+  });
+
+  it('fails as a not-found tool error when the firearm has no render or photograph', async () => {
+    const { result, calls } = run({ 'firearms.listMedia': () => ({ data: [item(1, 'silhouette', 'image/svg+xml')], requestId: 'req', headers: new Headers() }) }, { id: 'glock-g19' });
+    await expect(result).rejects.toBeInstanceOf(NotFoundError);
+    await expect(result).rejects.toThrow('glock-g19 has no render or photograph to send.');
+    expect(calls).toEqual(['firearms.listMedia']);
+  });
+
+  it('asks once more for the thumbnail when an older API ignores the limit', async () => {
+    const sizes: unknown[] = [];
+    const { result } = run({
+      'firearms.listMedia': () => ({ data: [item(6586, 'render', 'image/webp')] }),
+      'firearms.downloadMedia': (_id, _sel, params) => { sizes.push(params); return file((params as { size?: string }).size === 'thumb' ? webp400 : new Uint8Array(174_640)); },
+    }, { id: 'glock-g19', maxBytes: 100_000 });
+    expect(((await result) as { bytes: number }).bytes).toBe(webp400.length);
+    expect(sizes).toEqual([{ max_bytes: 100_000 }, { size: 'thumb', max_bytes: 100_000 }]);
+  });
+
+  it('fails clearly when a picture hosted elsewhere is over the limit', async () => {
+    const { result, calls } = run({
+      'firearms.listMedia': () => ({ data: [item(2, 'photo', 'image/jpeg')] }),
+      'firearms.downloadMedia': () => file(new Uint8Array(500_000), 'image/jpeg', 'https://assets.gunspec.io/firearms/photos/x.jpg'),
+    }, { id: 'x' });
+    await expect(result).rejects.toBeInstanceOf(BadRequestError);
+    await expect(result).rejects.toThrow('The photo of x is 500000 bytes and no smaller size is stored; maxBytes is 350000.');
+    expect(calls).toEqual(['firearms.listMedia', 'firearms.downloadMedia']);
+  });
+
+  it('passes the API\'s own refusal through when no stored size fits', async () => {
+    const refused = new BadRequestError('VALIDATION_ERROR', 'No size of this picture is 100 bytes or smaller: the smallest is 16040 bytes.', 'req', new Headers());
+    const { result } = run({
+      'firearms.listMedia': () => ({ data: [item(6586, 'render', 'image/webp')] }),
+      'firearms.downloadMedia': () => Promise.reject(refused),
+    }, { id: 'glock-g19', maxBytes: 100 });
+    await expect(result).rejects.toBe(refused);
   });
 });

@@ -2,6 +2,31 @@
 
 All notable changes to `@buun_group/gunspec-sdk`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows [Semantic Versioning](https://semver.org/).
 
+## 0.18.0 (2026-12-20)
+
+
+### Added
+
+* `gunspec_firearm_image`: one firearm picture as base64 under a byte limit (5a82c42)
+* `gunspec_firearm_post_text`, OAuth helpers, access tokens, media rights, changes and releases (e5a0e12)
+* rights on media and PNG copies of SVG assets (4256084)
+* a firearm's other names and merged ids work everywhere the API takes one; the resolver answers families and parts (b1c4cdf, 2369663)
+* weight with an empty magazine and a labelled empty-weight estimate (c79e7a0)
+* reader credit on data reports; confidence and completeness reported apart (fcd68d7, f90da77)
+* action types `hand_cranked`, `volley` and `rotating_drum` (ca11e0d)
+
+## 0.17.0 (2026-10-22)
+
+
+### Added
+
+* apply merged catalogue record changes to D1 with a live run log (824dd10)
+* catalogue change feed with field diffs, /v1/changes, RSS and webhook changes (1bdf04f)
+* discovery dedupe, catalogue change feed (/v1/changes, What's new, portal and staff pages) (e6b6051)
+* each catalogue change names the quality task behind it and why (2c679fa)
+* pick the records baseline from the catalogue's commits, and see what it would apply (685fca7)
+* stop discovery filing known models, editions and accessories as new firearms (4db424d)
+
 ## 0.16.0 (2026-10-09)
 
 

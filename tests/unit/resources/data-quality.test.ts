@@ -52,7 +52,7 @@ describe('DataQualityResource', () => {
     });
 
     it('returns the paginated response as-is', async () => {
-      const expected = mockPaginatedResponse([{ name: 'low-conf', confidenceScore: 0.2 }]);
+      const expected = mockPaginatedResponse([{ id: 'low-conf', name: 'Low Conf', data_confidence: 0.2, completeness: 0.75, expected_fields: 8, filled_fields: 6, missing_fields: ['height_mm', 'width_mm'] }]);
       client.getPaginated.mockResolvedValue(expected);
       const result = await dataQuality.confidence();
       expect(result).toBe(expected);

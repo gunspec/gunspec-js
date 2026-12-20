@@ -20,6 +20,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'category.deleted',
   'image.created',
   'image.deleted',
+  'media.created',
   'catalog.resynced',
 ] as const
 

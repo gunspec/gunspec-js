@@ -33,7 +33,8 @@ import type { JsonSchemaObject, ToolDefinition, ToolTier } from './types';
 
 export type { ToolDefinition, ToolTier, JsonSchemaObject, JsonSchemaProperty, WorkflowStep } from './types';
 export { defineTool, defineWorkflow } from './types';
-export type { WorkflowGap } from './workflows';
+export type { WorkflowGap, FirearmImage } from './workflows';
+export { FIREARM_IMAGE_MAX_BYTES } from './workflows';
 /** The workflow tools alone, for a host that offers only multi-call tools. */
 export { WORKFLOW_TOOLS };
 

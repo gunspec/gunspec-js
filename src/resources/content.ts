@@ -10,12 +10,34 @@
 
 import { pathSegment } from '../core/path';
 import type { HttpClient, APIResponse, PaginatedResponse } from '../core';
-import type { BlogPost, ChangelogEntry, PaginationParams, SiteNotice } from '../types';
+import type {
+  BlogPost,
+  CatalogChange,
+  CatalogChangeEntity,
+  CatalogChangeEvent,
+  ChangelogEntry,
+  PaginationParams,
+  SiteNotice,
+} from '../types';
 
 /** Filters accepted by {@link ContentResource.listChangelog}. */
 export interface ListChangelogParams extends PaginationParams {
   /** Restrict to one entry category. */
   category?: 'feature' | 'fix' | 'improvement' | 'data' | 'breaking';
+}
+
+/** Filters accepted by {@link ContentResource.listChanges}. */
+export interface ListChangesParams extends PaginationParams {
+  /** An ISO date or UTC instant, or the `seq` of the last entry you hold. */
+  since?: string;
+  /** An ISO date (the whole day) or UTC instant. */
+  until?: string;
+  entity?: CatalogChangeEntity;
+  event?: CatalogChangeEvent;
+  /** A manufacturer id. */
+  manufacturer?: string;
+  /** `asc` to read forward from a `seq`. */
+  order?: 'asc' | 'desc';
 }
 
 /** Filters accepted by {@link ContentResource.listBlogPosts}. */
@@ -71,6 +93,23 @@ export class ContentResource {
    */
   async getChangelogEntry(id: string | number): Promise<APIResponse<ChangelogEntry>> {
     return this.client.get<ChangelogEntry>(`/v1/changelog/${pathSegment(id)}`);
+  }
+
+  /**
+   * List changes to the catalogue: records added, updated, removed and merged,
+   * with the fields that moved. Requires an API key.
+   *
+   * @param params - Optional filters, cursor and pagination.
+   * @returns A paginated list of changes, newest first unless `order` is `asc`.
+   *
+   * @example
+   * ```typescript
+   * const { data } = await client.content.listChanges({ since: '2026-10-01', entity: 'firearm' });
+   * for (const change of data) console.log(change.event, change.id, change.fields);
+   * ```
+   */
+  async listChanges(params?: ListChangesParams): Promise<PaginatedResponse<CatalogChange>> {
+    return this.client.getPaginated<CatalogChange>('/v1/changes', params);
   }
 
   /**

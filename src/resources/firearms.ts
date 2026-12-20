@@ -66,6 +66,8 @@ import type {
   FirearmAttachmentsParams,
   FirearmInterfaces,
   FirearmMedia,
+  FirearmSummary,
+  FirearmSummaryParams,
   GetFirearmMediaParams,
   ImageAsset,
   ImageAssetParams,
@@ -866,7 +868,22 @@ export class FirearmsResource {
     return extras.mediaCatalog(this.client, params);
   }
 
-  /** Every asset on a firearm, with credit and derivative sizes. */
+  /**
+   * A post-ready paragraph and up to five hashtags, built from the record by
+   * template (never a model). Explorer; capacity, weight and length need
+   * Builder, and are left out below it.
+   *
+   * @example
+   * ```typescript
+   * const { data } = await client.firearms.summary('glock-g17-gen5', { locale: 'fr' });
+   * const post = `${data.text}\n\n${data.hashtags.join(' ')}`;
+   * ```
+   */
+  async summary(id: string, params?: FirearmSummaryParams): Promise<APIResponse<FirearmSummary>> {
+    return extras.summary(this.client, id, params);
+  }
+
+  /** Every asset on a firearm, with credit, sizes and `rights` (`republish: 'free'` needs no credit line). */
   async listMedia(id: string, params?: ListFirearmMediaParams): Promise<APIResponse<FirearmMedia[]>> {
     return extras.listMedia(this.client, id, params);
   }

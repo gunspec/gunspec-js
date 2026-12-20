@@ -32,3 +32,5 @@ export { AttachmentsResource } from './attachments.js';
 export { InterfacesResource } from './interfaces.js';
 export { PlatformsResource } from './platforms.js';
 export { VendorResource } from './vendor.js';
+export { ChangesResource } from './changes.js';
+export { ReleasesResource } from './releases.js';

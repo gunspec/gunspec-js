@@ -22,7 +22,8 @@ describe('GunSpec client', () => {
     await make().stats.summary();
     const init = fetchMock.mock.calls.at(-1)![1] as RequestInit;
     const headers = init.headers as Record<string, string>;
-    expect(headers['User-Agent']).toMatch(/^gunspec-sdk\/typescript\/\d+\.\d+\.\d+$/);
+    /* A beta from `dev` is stamped `x.y.z-beta.<run>` by sdk-release; a stable one is `x.y.z`. */
+    expect(headers['User-Agent']).toMatch(/^gunspec-sdk\/typescript\/\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(headers['X-SDK-Language']).toBe('typescript');
     expect(headers['X-API-Key']).toBe('gsk_72ee457ac9ccc5b2b5bc788f5269feca');
   });

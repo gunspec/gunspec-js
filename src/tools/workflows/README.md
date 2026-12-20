@@ -21,5 +21,7 @@ Governed by: [`../README.md`](../README.md).
 | `what-fits.ts` | `gunspec_what_fits` | resolve, attachments (with offers) |
 | `cartridge-profile.ts` | `gunspec_cartridge_profile` | caliber get or search, firearms, family, ammunition |
 | `load-compare.ts` | `gunspec_load_compare` | ammunition list, one ballistics call per load |
+| `firearm-image.ts` | `gunspec_firearm_image` | media list, the picture's bytes (base64, largest size under `maxBytes`, never SVG), its credit with `sourceUrl`, and `rights` |
+| `image-bytes.ts` | The PNG, JPEG and WebP header reader and the base64 encoder `gunspec_firearm_image` uses |
 | `shared.ts` | Optional steps into gaps, unresolved candidates, `detail`, offer links |
 | `index.ts` | `WORKFLOW_TOOLS` |

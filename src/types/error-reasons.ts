@@ -21,9 +21,13 @@ export type ErrorReason =
   | 'SESSION_EXPIRED'
   | 'ACCOUNT_NOT_FOUND'
   | 'LINK_EXPIRED'
+  | 'PASSKEY_NOT_RECOGNISED'
+  | 'PASSKEY_CHALLENGE_EXPIRED'
   | 'PROXY_CREDENTIAL_INVALID'
   | 'WEBHOOK_SIGNATURE_INVALID'
   | 'PLAN_REQUIRED'
+  | 'SIGN_IN_AGAIN'
+  | 'PASSKEY_ACCOUNT_REQUIRED'
   | 'ACCOUNT_SUSPENDED'
   | 'KEY_ON_HOLD'
   | 'KEY_NOT_LINKED_TO_ACCOUNT'
@@ -114,6 +118,16 @@ export const ERROR_REASONS: Readonly<Record<ErrorReason, { status: number; summa
     summary: "The one-time access link has expired or was already used.",
     action: "Request a new link.",
   },
+  PASSKEY_NOT_RECOGNISED: {
+    status: 401,
+    summary: "The passkey could not sign anyone in. One answer for every failure (an unknown or removed passkey, a signature or a check that did not pass, a spent or expired challenge, an account that cannot sign in), so it says nothing about which accounts exist.",
+    action: "Try again, or sign in with an emailed code.",
+  },
+  PASSKEY_CHALLENGE_EXPIRED: {
+    status: 401,
+    summary: "Adding a passkey took longer than five minutes, or its challenge was already used or belongs to another session.",
+    action: "Start adding the passkey again.",
+  },
   PROXY_CREDENTIAL_INVALID: {
     status: 401,
     summary: "A proxy or marketplace credential was presented and does not verify.",
@@ -128,6 +142,16 @@ export const ERROR_REASONS: Readonly<Record<ErrorReason, { status: number; summa
     status: 403,
     summary: "The credential is valid and its plan is below what this endpoint needs. `details.requiredTier` names the plan.",
     action: "Upgrade the plan. A new key on the same plan will get the same answer.",
+  },
+  SIGN_IN_AGAIN: {
+    status: 403,
+    summary: "This change to how the account signs in needs a sign-in in the last ten minutes, and the session is older than that.",
+    action: "Sign in again, then repeat the change.",
+  },
+  PASSKEY_ACCOUNT_REQUIRED: {
+    status: 403,
+    summary: "A passkey belongs to a person's own account. A support session opened on someone's behalf, or a service caller, cannot add or remove one.",
+    action: "Sign in as the account holder to manage its passkeys.",
   },
   ACCOUNT_SUSPENDED: {
     status: 403,

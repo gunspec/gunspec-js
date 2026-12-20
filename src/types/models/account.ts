@@ -86,6 +86,8 @@ export interface DataReport {
   references?: string[];
   /** Suggested correction, or null. */
   suggestedValue?: string | null;
+  /** Whether the reader asked to be credited once a reviewer accepts the report. */
+  credit?: boolean;
   /** Current review status. */
   status: ReportStatus;
   /** ISO-8601 creation timestamp. */
@@ -163,6 +165,10 @@ export interface WebhookEndpoint {
   events: string[];
   /** Whether the endpoint is active. */
   active: boolean;
+  /** The registered app that made the endpoint through an OAuth connection, or null for your own. */
+  app?: string | null;
+  /** Firearm ids the endpoint follows, or null for every firearm. */
+  firearmIds?: string[] | null;
   /** ISO-8601 creation timestamp. */
   readonly createdAt?: string;
   /** ISO-8601 last-update timestamp. */

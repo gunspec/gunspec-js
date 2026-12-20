@@ -68,6 +68,9 @@ export const FIREARM_ACTION_TYPES = [
   'gas_operated_blow_forward',
   'gas_operated_open_bolt',
   'gas_operated_tilting_bolt',
+  'hand_cranked',
+  'volley',
+  'rotating_drum',
 ] as const
 
 export type FirearmActionType = (typeof FIREARM_ACTION_TYPES)[number]
@@ -180,6 +183,36 @@ export const FIREARM_MAGAZINE_TYPES = [
 
 export type FirearmMagazineType = (typeof FIREARM_MAGAZINE_TYPES)[number]
 
+/** A part of a firearm whose material a record states. */
+export const MATERIAL_PARTS = [
+  'frame',
+  'slide',
+  'barrel',
+  'stock',
+] as const
+
+export type MaterialPartName = (typeof MATERIAL_PARTS)[number]
+
+/** Which piece of a part made of more than one material an entry describes: the `liner` and `wrap` of a composite barrel, the `chassis` and `furniture` of a precision stock. */
+export const MATERIAL_PIECES = [
+  'body',
+  'chassis',
+  'frame',
+  'skeleton',
+  'shell',
+  'insert',
+  'furniture',
+  'handguard',
+  'grip',
+  'liner',
+  'wrap',
+  'sleeve',
+  'overmould',
+  'bipod',
+] as const
+
+export type MaterialPiece = (typeof MATERIAL_PIECES)[number]
+
 /** Production status of an attachment. `limited` corresponds to a firearm's `limited_production`. */
 export const ATTACHMENT_STATUSES = [
   'in_production',
@@ -211,6 +244,24 @@ export const MEDIA_ITEM_KINDS = [
 ] as const
 
 export type MediaItemKind = (typeof MEDIA_ITEM_KINDS)[number]
+
+/** Who owns an asset: `gunspec` for our own renders, silhouettes and drawings, `third_party` for a photograph or document under someone else's licence, `unknown` where nothing is recorded. */
+export const MEDIA_OWNERS = [
+  'gunspec',
+  'third_party',
+  'unknown',
+] as const
+
+export type MediaOwner = (typeof MEDIA_OWNERS)[number]
+
+/** Whether an asset may be posted elsewhere: `free` needs no credit line, `with_credit` needs the source, author and licence shown beside it, `no` may not be reposted. */
+export const MEDIA_REPUBLISH = [
+  'free',
+  'with_credit',
+  'no',
+] as const
+
+export type MediaRepublish = (typeof MEDIA_REPUBLISH)[number]
 
 /** The storage label on `FirearmImage.type`, predating `kind`: `svg` is `silhouette`, `3d_model` is `model`, and `gallery` is the default an upload lands on. Branch on `kind`. */
 export const IMAGE_TYPES = [

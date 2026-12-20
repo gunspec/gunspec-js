@@ -8,4 +8,6 @@ export * from './firearm-analysis';
 export * from './stats';
 export * from './shared';
 export * from './account';
+export * from './changes';
+export * from './releases';
 export * from './provenance';

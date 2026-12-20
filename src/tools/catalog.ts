@@ -258,10 +258,10 @@ export const firearmVariants = defineTool<{ id: string }>({
   execute: async (client, { id }) => (await client.firearms.getVariants(id)).data,
 });
 
-export const firearmMedia = defineTool<{ id: string; kind?: 'silhouette' | 'render' | 'photo' | 'schematic' | 'model' }>({
+export const firearmMedia = defineTool<{ id: string; kind?: 'silhouette' | 'render' | 'photo' | 'schematic' | 'model'; republish?: 'free' | 'with_credit' | 'no' }>({
   name: 'gunspec_firearm_media',
   title: 'Firearm media',
-  description: 'Returns every image, silhouette, render, schematic and 3D model URL for a firearm, with credits and sizes. Use the URLs directly. Do not attempt to fetch file contents through this tool.',
+  description: 'Returns every image, silhouette, render, schematic and 3D model URL for a firearm, with credits, sizes and `rights`. `rights.republish` decides whether an asset may be posted elsewhere: `free` needs no credit line (our own renders and silhouettes), `with_credit` needs the credit shown beside it, `no` must not be posted. Pass `republish: "free"` to list only what may be posted freely. SVG silhouettes carry `png` URLs for platforms that refuse SVG. Use the URLs directly. Do not attempt to fetch file contents through this tool.',
   tier: 'explorer',
   example: { id: 'accuracy-international-awm' },
   prompts: ['Show me images and the 3D model of the Accuracy International AWM.'],
@@ -271,11 +271,38 @@ export const firearmMedia = defineTool<{ id: string; kind?: 'silhouette' | 'rend
     properties: {
       id: SLUG('firearm'),
       kind: { type: 'string', description: 'Return this media kind only.', enum: MEDIA_KINDS },
+      republish: { type: 'string', description: 'Return only assets whose rights.republish is this value. `free` is what may be posted with no credit line.', enum: ['free', 'with_credit', 'no'] },
     },
     required: ['id'],
     additionalProperties: false,
   },
-  execute: async (client, { id, kind }) => (await client.firearms.listMedia(id, kind ? { kind } : undefined)).data,
+  execute: async (client, { id, kind, republish }) => {
+    const params = { ...(kind ? { kind } : {}), ...(republish ? { republish } : {}) };
+    return (await client.firearms.listMedia(id, Object.keys(params).length > 0 ? params : undefined)).data;
+  },
+});
+
+export const firearmPostText = defineTool<{ id: string; locale?: 'en' | 'fr' | 'de' }>({
+  name: 'gunspec_firearm_post_text',
+  title: 'Firearm post text',
+  description: 'Returns a short, factual paragraph about one firearm for a social post: name, maker, year, cartridge, action, capacity, weight and length, as far as the record holds them, plus up to five hashtags. Built from the record by template, not written by a model, so every sentence is a recorded fact and nothing is invented. Use `text` as the post body, add `hashtags` (kept apart so you can place them), and link `url`. Do not embellish it with marketing language. Capacity, weight and length need Builder and are left out below it.',
+  tier: 'explorer',
+  example: { id: 'glock-g17-gen5' },
+  prompts: ['Write a factual post about the Glock 17 Gen5.', 'Give me a French post about the AK-47.'],
+  readOnly: true,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      id: SLUG('firearm'),
+      locale: { type: 'string', description: 'Language of the text.', enum: ['en', 'fr', 'de'], default: 'en' },
+    },
+    required: ['id'],
+    additionalProperties: false,
+  },
+  execute: async (client, { id, locale }) => {
+    const { data } = await client.firearms.summary(id, locale ? { style: 'post', locale } : { style: 'post' });
+    return { text: data.text, hashtags: data.hashtags, url: data.url, locale: data.locale, facts: data.facts };
+  },
 });
 
 export const topFirearms = defineTool<{
@@ -304,5 +331,5 @@ export const topFirearms = defineTool<{
 
 export const CATALOG_TOOLS = [
   searchFirearms, resolveFirearm, listFirearms, getFirearm, compareFirearms,
-  loadCarriage, firearmRecoil, pointBlankRange, ammoLoad, similarFirearms, firearmVariants, firearmMedia, topFirearms,
+  loadCarriage, firearmRecoil, pointBlankRange, ammoLoad, similarFirearms, firearmVariants, firearmMedia, firearmPostText, topFirearms,
 ] as const;

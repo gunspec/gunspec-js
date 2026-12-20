@@ -26,6 +26,9 @@ import { AttachmentsResource } from './resources/attachments'
 import { InterfacesResource } from './resources/interfaces'
 import { PlatformsResource } from './resources/platforms'
 import { VendorResource } from './resources/vendor'
+import { ChangesResource } from './resources/changes'
+import { ReleasesResource } from './resources/releases'
+import { ConfigurationError } from './core/errors'
 import { VERSION } from './version'
 
 /**
@@ -47,6 +50,15 @@ export interface ClientOptions {
    * to be anonymous on purpose (public endpoints only, environment ignored).
    */
   apiKey?: string | null
+
+  /**
+   * An OAuth access token (`gsat_...`) for a person who connected their
+   * account to your app, from `@buun_group/gunspec-sdk/oauth`. Sent as
+   * `Authorization: Bearer`; the request runs at that person's plan and
+   * limits. Use it instead of `apiKey`, never beside it, and never pass a
+   * `gsk_` API key here. The environment is not read when it is set.
+   */
+  accessToken?: string
 
   /**
    * Header to carry the key in: `X-API-Key` (default) or
@@ -180,6 +192,12 @@ export class GunSpec {
   /** API usage statistics */
   readonly usage: UsageResource
 
+  /** The catalogue change feed, and the changes to the firearms an account saved */
+  readonly changes: ChangesResource
+
+  /** New firearm models as they are announced and catalogued */
+  readonly releases: ReleasesResource
+
   /** The underlying HTTP client (for advanced use) */
   private readonly _client: HttpClient
 
@@ -187,24 +205,39 @@ export class GunSpec {
    * What this client was built with, so {@link withOptions} can derive
    * another. Everything but the key, which is held in {@link #apiKey}.
    */
-  private readonly _options: Omit<ClientOptions, 'apiKey'>
+  private readonly _options: Omit<ClientOptions, 'apiKey' | 'accessToken'>
 
   /* An ES private field, not a plain property, so `console.log(client)` and
      `util.inspect` cannot print the key. It is kept only so `withOptions`
      can carry it over. */
   readonly #apiKey: string | null | undefined
+  readonly #accessToken: string | undefined
 
   constructor(options: ClientOptions = {}) {
-    const { apiKey, ...rest } = options
+    const { apiKey, accessToken, ...rest } = options
+    if (accessToken !== undefined) {
+      if (apiKey !== undefined && apiKey !== null) {
+        throw new ConfigurationError('Pass apiKey or accessToken, not both: an access token already names the account and its plan.')
+      }
+      if (typeof accessToken !== 'string' || accessToken === '') {
+        throw new ConfigurationError('accessToken is empty. Pass the access token from exchangeCode() or refreshToken().')
+      }
+      if (accessToken.startsWith('gsk_')) {
+        throw new ConfigurationError('accessToken holds an API key (gsk_). Pass it as apiKey; accessToken takes an OAuth access token (gsat_).')
+      }
+    }
     this._options = rest
     this.#apiKey = apiKey
+    this.#accessToken = accessToken
     this._client = new HttpClient({
       baseUrl: options.baseURL ?? 'https://api.gunspec.io',
       timeout: options.timeout ?? 30_000,
-      auth: {
-        apiKey: options.apiKey,
-        scheme: options.authScheme,
-      },
+      /* An access token is always a bearer credential and never falls back to
+         GUNSPEC_API_KEY: a connection that has lost its token must not quietly
+         run as whatever key the shell exports. */
+      auth: accessToken !== undefined
+        ? { apiKey: accessToken, scheme: 'bearer' }
+        : { apiKey, scheme: options.authScheme },
       retry: options.retry,
       etagCache: options.etagCache,
       allowInsecure: options.allowInsecure,
@@ -241,6 +274,8 @@ export class GunSpec {
     this.support = new SupportResource(this._client)
     this.webhooks = new WebhooksResource(this._client)
     this.usage = new UsageResource(this._client)
+    this.changes = new ChangesResource(this._client)
+    this.releases = new ReleasesResource(this._client)
   }
 
   /** Whether a credential will be sent. The key itself is never exposed. */
@@ -265,7 +300,11 @@ export class GunSpec {
    * ```
    */
   withOptions(overrides: Partial<ClientOptions>): GunSpec {
-    return new GunSpec({ ...this._options, apiKey: this.#apiKey, ...overrides })
+    /* A new credential of either kind replaces the old one of both. */
+    const credential = 'apiKey' in overrides || 'accessToken' in overrides
+      ? {}
+      : this.#accessToken !== undefined ? { accessToken: this.#accessToken } : { apiKey: this.#apiKey }
+    return new GunSpec({ ...this._options, ...credential, ...overrides })
   }
 
   /** What `JSON.stringify` and loggers see: the transport's masked view, never the key. */

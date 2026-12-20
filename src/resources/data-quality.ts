@@ -77,7 +77,7 @@ export class DataQualityResource {
    *   per_page: 25,
    * });
    * for (const item of result.data) {
-   *   console.log(`${item.name}: confidence ${item.confidenceScore}`);
+   *   console.log(`${item.name}: confidence ${item.data_confidence}, completeness ${item.completeness}`);
    * }
    * ```
    */

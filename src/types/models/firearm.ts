@@ -6,7 +6,7 @@ import type { Provenance } from './provenance';
 import type { FirearmSchematic } from './account';
 import type { FirearmImage, FirearmUser } from './firearm-relations';
 import type { InlineMediaItem } from '../media';
-import type { FirearmStatus } from '../vocabulary';
+import type { MaterialPartName, MaterialPiece, FirearmStatus } from '../vocabulary';
 import type { BulletProfile, CaseMaterial, CaseShape, Closure, MarkingColor, ProjectileKind } from './catalog';
 
 // ── Firearms ───────────────────────────────────────────────────────────────
@@ -73,6 +73,8 @@ export interface Firearm {
 
   /** Empty weight in grams. */
   weightEmptyG?: number | null;
+  /** Weight in grams with an empty magazine inserted, as the source states it. Never an estimate. */
+  weightEmptyMagazineG?: number | null;
   /** Loaded weight in grams. */
   weightLoadedG?: number | null;
   /** Overall length in millimetres. */
@@ -135,6 +137,11 @@ export interface Firearm {
   barrelMaterial?: string | null;
   /** Stock material. */
   stockMaterial?: string | null;
+  /**
+   * What each piece of a part is made of, where one part mixes materials.
+   * Null when every part is one material; the fields above hold the main one.
+   */
+  materialParts?: MaterialPart[] | null;
   /** Surface finish description. */
   finish?: string | null;
 
@@ -302,6 +309,42 @@ export interface FirearmDetail extends Firearm {
   users: FirearmUser[];
   /** Technical drawings and documents. Studio and above; absent on lower plans. */
   schematics?: FirearmSchematic[];
+  /**
+   * An empty weight the record does not state, estimated from one it does.
+   * Null when `weightEmptyG` is stated or no sourced magazine mass applies.
+   * Never a measured figure: show it as an estimate.
+   */
+  weightEmptyEstimate?: WeightEmptyEstimate | null;
+}
+
+/** One piece of a part made of more than one material. */
+export interface MaterialPart {
+  /** The part the piece belongs to: `frame`, `slide`, `barrel` or `stock`. */
+  part: MaterialPartName;
+  /** Which piece of it, e.g. `liner` or `wrap`; null when the source does not say. */
+  piece: MaterialPiece | null;
+  /** What the piece is made of. */
+  material: string;
+}
+
+/** An estimated empty weight, computed per response and never stored. */
+export interface WeightEmptyEstimate {
+  /** Estimated empty weight in grams, without a magazine. */
+  grams: number;
+  /** Range either side of `grams`, in grams. */
+  plusMinusG: number;
+  /** Which stated figure it starts from and what is taken off it. */
+  method: 'empty-magazine-less-magazine' | 'loaded-less-rounds-and-magazine';
+  /** The stated figure it starts from, in grams. */
+  fromG: number;
+  /** Empty magazine mass taken off, in grams. */
+  magazineG: number;
+  /** `firearm`: this firearm's own magazine; `class`: sourced magazines of its kind and capacity. */
+  magazineBasis: 'firearm' | 'class';
+  /** Rounds taken off a loaded weight, in grams; null on the empty-magazine route. */
+  roundsG: number | null;
+  /** Always true. */
+  estimated: true;
 }
 
 /**

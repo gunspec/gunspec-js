@@ -244,19 +244,29 @@ export interface TableCoverage {
 
 
 /**
- * A firearm record with its computed data confidence score.
+ * A firearm below the confidence threshold, with its completeness beside it.
  *
- * Returned by the data quality confidence endpoint.
+ * Returned by the data quality confidence endpoint, in the endpoint's own
+ * snake_case. This used to be typed as `slug`, `confidenceScore`,
+ * `filledFields` and `totalFields`, none of which the endpoint returned.
+ *
+ * Confidence and completeness are separate measurements and the API never
+ * combines them: a record can be complete and poorly sourced, or well sourced
+ * and incomplete.
  */
 export interface ConfidenceEntry {
   /** Firearm slug. */
-  slug: string;
+  id: string;
   /** Firearm display name. */
   name: string;
-  /** Confidence score (0-1). */
-  confidenceScore: number;
-  /** Number of non-null specification fields. */
-  filledFields: number;
-  /** Total number of specification fields. */
-  totalFields: number;
+  /** How well the record is sourced (0-1); says nothing about how many fields it fills. Null when unset. */
+  data_confidence: number | null;
+  /** Filled expected fields over expected fields (0-1); says nothing about whether they are right. */
+  completeness: number;
+  /** How many figures a firearm of this kind is expected to state. */
+  expected_fields: number;
+  /** How many of those the record holds. */
+  filled_fields: number;
+  /** The expected fields the record leaves empty, e.g. `height_mm`. */
+  missing_fields: string[];
 }

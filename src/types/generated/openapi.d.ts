@@ -101,6 +101,8 @@ export interface paths {
          *
          *     Three things about the response are deliberate. An ambiguous query is not decided for you: "Glock 19" is three generations, so `status` is `ambiguous`, `firearmId` is null, and all three are returned to choose between. Words the resolver could not place are returned in `unresolvedTokens` rather than dropped: "MOS" is a variant the catalog does not hold, and knowing that is worth more than being handed the base model as though it were the answer. And a `fuzzy` candidate is a suggestion offered when nothing matched at all; it never appears as a resolution.
          *
+         *     A query whose words appear in order inside catalogued names, with other words between, is answered from those names: "FAMAS" is ambiguous across the FAMAS F1, G2 and FÉLIN, and "Ruger Super Blackhawk" finds the Ruger New Model Super Blackhawk. Such a match is reported as `family`. A name the catalog knows as a part or a work tool rather than a firearm is `not_found` with `nonFirearm` saying what it is.
+         *
          *     **Requires Builder tier or higher.**
          */
         get: operations["resolveFirearm"];
@@ -254,6 +256,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/firearms/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a post-ready summary
+         * @description A short, factual paragraph about one firearm and up to five hashtags, ready to paste into a social post: its name, maker, year of introduction, cartridge, action, capacity, empty weight and overall length.
+         *
+         *     Built from the record by template, never written by a model: each sentence states one recorded fact, and a fact the record does not hold is left out rather than guessed. There is no marketing language. `facts` carries the values the text was built from, and `url` the record's page on the site.
+         *
+         *     Capacity, weight and length need the plan that shows them on the firearm's detail; on a lower plan they are left out of `text` and `facts` alike.
+         *
+         *     Available on every plan. Requires an API key; Explorer keys receive a reduced field set.
+         */
+        get: operations["getFirearmSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/firearms/{id}/media": {
         parameters: {
             query?: never;
@@ -266,6 +294,8 @@ export interface paths {
          * @description One resource for every kind of asset a firearm has, from line-art silhouette and generated render to photograph, schematic and 3D model, returned in a single shape.
          *
          *     Replaces having to learn `/images`, `/silhouette` and `/schematics` separately; those remain available and unchanged. Every `url` is absolute and directly fetchable, and every item carries the `credit` block (source, author, licence) needed to reuse the asset legally.
+         *
+         *     Every item also carries `rights`, derived from that credit: `owner` (`gunspec`, `third_party` or `unknown`), `republish` (`free`, `with_credit` or `no`) and `license`. Decide whether to post an asset from `rights.republish`, never by matching the credit strings, and pass `republish=free` to list only what needs no credit line.
          *
          *     Also lists a `feature_icon` for each of the firearm's features that has a drawn icon, in the order of `features`, with `feature` naming the tag it illustrates. The whole icon set is at `/v1/features/icons`.
          *
@@ -1946,8 +1976,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get per-record confidence scores
-         * @description Returns a confidence score per firearm derived from source count and field completeness, for filtering out thinly sourced records.
+         * Get per-record confidence and completeness
+         * @description Returns the firearms whose confidence is below a threshold, each with two separate measurements. `data_confidence` (0 to 1) is how well the record is sourced, set from what its sources were and capped where its figures are copied or rest on a single page. `completeness` is how many of the figures a firearm of its kind should state the record holds, with the missing ones named. They are never combined: a record can be complete and poorly sourced, or well sourced and incomplete, so filter on the one your use depends on.
          *
          *     **Requires Enterprise tier or higher.**
          */
@@ -2287,7 +2317,11 @@ export interface paths {
          *
          *     Each delivery is a POST carrying `X-Webhook-Signature` (`t=<unix>,v1=<hmac-sha256 of `t.body`>`), `X-Webhook-Id` (the event, stable across retries, so dedupe on it), `X-Webhook-Event` and `X-Webhook-Delivery` (this attempt). A non-2xx response is retried three times, 1, 5 and 15 minutes apart.
          *
-         *     Catalog events carry the record in the same shape `GET /v1/firearms/{id}` returns it, `version` included, so a cache can be updated without a second call. A deletion carries the id alone.
+         *     Catalog events carry the record in the same shape `GET /v1/firearms/{id}` returns it, `version` included, so a cache can be updated without a second call. A deletion carries the id alone. `media.created` carries the new picture as `GET /v1/firearms/{id}/media` lists it, `rights` and `firearmId` included, so a consumer that posts only our own work filters on `rights.republish`.
+         *
+         *     `firearmIds` narrows the firearm events and `media.created` to the firearms named; `firearm.created` always goes out, since a new firearm cannot have been followed.
+         *
+         *     **Registered apps.** An app connected through OAuth may call this with its `gsat_` access token as `Authorization: Bearer`. The endpoint then belongs to that connection: the app sees only the endpoints it made, may subscribe to `firearm.created`, `firearm.updated` and `media.created` only, may hold five, and needs the person to be on Builder or above. Every one is deleted when the connection ends.
          *
          *     Requires an API key belonging to a user account. Acts on the calling account's own data.
          */
@@ -3424,6 +3458,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/firearms/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who corrected a firearm's record
+         * @description The readers whose reports corrected this record, newest first, under the names they chose: what part of the record each report was about and when it was accepted. A report is credited only when its reader asked to be credited, a reviewer accepted it, and the reader holds a credit name on their account. The name is the one the reader chose and can change or clear at any time; clearing it withdraws every credit at once. A record nobody has corrected answers an empty list.
+         *
+         *     Available on every plan. Requires an API key; Explorer keys receive a reduced field set.
+         */
+        get: operations["getFirearmCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contributors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List readers credited for corrections
+         * @description Everyone credited for correcting the catalogue, most accepted reports first, with how many firearms they corrected and when their latest report was accepted. A report is credited only when its reader asked to be credited, a reviewer accepted it, and the reader holds a credit name on their account. The name is the one the reader chose and can change or clear at any time; clearing it withdraws every credit at once.
+         *
+         *     Available on every plan. Requires an API key; Explorer keys receive a reduced field set.
+         */
+        get: operations["listContributors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List changes to the catalogue
+         * @description Returns what changed in the catalogue, newest first: records added, updated, removed and merged, with the fields that moved and their values before and after. Entries are written within about a quarter of an hour of a change. To keep a copy current, store the highest `seq` you have read and ask again with `since` set to it and `order=asc`. A firearm field your plan does not include is listed as changed with `withheld: true` and no values. Each entry names the quality tasks behind it (`tasks`), with what the check found and what the research concluded. Entries are kept for 180 days. The same feed is available as RSS at `/v1/changes.rss`, and `/v1/me/changes` narrows it to the firearms your account has saved.
+         *
+         *     Available on every plan. Requires an API key; Explorer keys receive a reduced field set.
+         */
+        get: operations["listChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/changes.rss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Changes to the catalogue as RSS
+         * @description The newest 50 changes to the catalogue as an RSS 2.0 document, for a feed reader. No key is needed, so a firearm's fields above the free plan are named as changed without their values. Each item links to the record's page on the website.
+         *
+         *     No API key required.
+         */
+        get: operations["getChangesRss"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List changes to my saved firearms
+         * @description The catalogue change feed narrowed to the firearms your account has saved: the same entries, filters and cursor as `/v1/changes`. An account with no saved firearms gets an empty list.
+         *
+         *     Requires an API key belonging to a user account. Acts on the calling account's own data.
+         */
+        get: operations["listMyChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3899,6 +4043,26 @@ export interface components {
          */
         MediaItemKind: "silhouette" | "render" | "photo" | "schematic" | "model" | "feature_icon";
         /**
+         * @description Who owns an asset: `gunspec` for our own renders, silhouettes and drawings, `third_party` for a photograph or document under someone else's licence, `unknown` where nothing is recorded.
+         * @enum {string}
+         */
+        MediaOwner: "gunspec" | "third_party" | "unknown";
+        /**
+         * @description Whether an asset may be posted elsewhere: `free` needs no credit line, `with_credit` needs the source, author and licence shown beside it, `no` may not be reposted.
+         * @enum {string}
+         */
+        MediaRepublish: "free" | "with_credit" | "no";
+        /**
+         * @description A part of a firearm whose material a record states.
+         * @enum {string}
+         */
+        MaterialPartName: "frame" | "slide" | "barrel" | "stock";
+        /**
+         * @description Which piece of a part made of more than one material an entry describes: the `liner` and `wrap` of a composite barrel, the `chassis` and `furniture` of a precision stock.
+         * @enum {string}
+         */
+        MaterialPiece: "body" | "chassis" | "frame" | "skeleton" | "shell" | "insert" | "furniture" | "handguard" | "grip" | "liner" | "wrap" | "sleeve" | "overmould" | "bipod";
+        /**
          * @deprecated
          * @description The storage label on `FirearmImage.type`, predating `kind`: `svg` is `silhouette`, `3d_model` is `model`, and `gallery` is the default an upload lands on. Branch on `kind`.
          * @enum {string}
@@ -4233,7 +4397,7 @@ export interface components {
                  * @example RESOURCE_NOT_FOUND
                  * @enum {string}
                  */
-                reason: "INVALID_PARAMETER" | "INVALID_JSON" | "INVALID_REQUEST" | "AUTH_REQUIRED" | "KEY_MISSING" | "KEY_INVALID" | "KEY_DISABLED" | "KEY_EXPIRED" | "SIGN_IN_REQUIRED" | "SESSION_EXPIRED" | "ACCOUNT_NOT_FOUND" | "LINK_EXPIRED" | "PROXY_CREDENTIAL_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "PLAN_REQUIRED" | "ACCOUNT_SUSPENDED" | "KEY_ON_HOLD" | "KEY_NOT_LINKED_TO_ACCOUNT" | "KEY_MCP_ONLY" | "KEY_NOT_LINKED_TO_SHOP" | "SHOP_UNDER_REVIEW" | "NOT_OWNER" | "PURCHASE_REQUIRED" | "LIMIT_REACHED" | "PAGINATION_DEPTH_EXCEEDED" | "ADMIN_REQUIRED" | "READ_ONLY_SESSION" | "ORIGIN_BLOCKED" | "CLIENT_BLOCKED" | "ACTION_NOT_ALLOWED" | "RESOURCE_NOT_FOUND" | "ROUTE_NOT_FOUND" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "DAILY_CAP_EXCEEDED" | "MONTHLY_CAP_EXCEEDED" | "MCP_DAILY_CAP_EXCEEDED" | "PAGINATION_BURST" | "REPORT_RATE_LIMITED" | "INTERNAL_ERROR" | "DEPENDENCY_UNAVAILABLE" | "MAINTENANCE";
+                reason: "INVALID_PARAMETER" | "INVALID_JSON" | "INVALID_REQUEST" | "AUTH_REQUIRED" | "KEY_MISSING" | "KEY_INVALID" | "KEY_DISABLED" | "KEY_EXPIRED" | "SIGN_IN_REQUIRED" | "SESSION_EXPIRED" | "ACCOUNT_NOT_FOUND" | "LINK_EXPIRED" | "PASSKEY_NOT_RECOGNISED" | "PASSKEY_CHALLENGE_EXPIRED" | "PROXY_CREDENTIAL_INVALID" | "WEBHOOK_SIGNATURE_INVALID" | "PLAN_REQUIRED" | "SIGN_IN_AGAIN" | "PASSKEY_ACCOUNT_REQUIRED" | "ACCOUNT_SUSPENDED" | "KEY_ON_HOLD" | "KEY_NOT_LINKED_TO_ACCOUNT" | "KEY_MCP_ONLY" | "KEY_NOT_LINKED_TO_SHOP" | "SHOP_UNDER_REVIEW" | "NOT_OWNER" | "PURCHASE_REQUIRED" | "LIMIT_REACHED" | "PAGINATION_DEPTH_EXCEEDED" | "ADMIN_REQUIRED" | "READ_ONLY_SESSION" | "ORIGIN_BLOCKED" | "CLIENT_BLOCKED" | "ACTION_NOT_ALLOWED" | "RESOURCE_NOT_FOUND" | "ROUTE_NOT_FOUND" | "CONFLICT" | "PAYLOAD_TOO_LARGE" | "RATE_LIMITED" | "DAILY_CAP_EXCEEDED" | "MONTHLY_CAP_EXCEEDED" | "MCP_DAILY_CAP_EXCEEDED" | "PAGINATION_BURST" | "REPORT_RATE_LIMITED" | "INTERNAL_ERROR" | "DEPENDENCY_UNAVAILABLE" | "MAINTENANCE";
                 /**
                  * @description Human-readable account of what went wrong. The wording may change; treat it as text for a log or a person, not as a value to match on.
                  * @example Firearm not found: unknown-id
@@ -4519,6 +4683,11 @@ export interface components {
              */
             weightEmptyG?: number | null;
             /**
+             * @description Weight in grams with an empty magazine inserted, as the source states it. A stated figure, never an estimate.
+             * @example 705
+             */
+            weightEmptyMagazineG?: number | null;
+            /**
              * @description Loaded weight in grams, with a full magazine.
              * @example 905
              */
@@ -4624,8 +4793,24 @@ export interface components {
              * @example steel
              */
             barrelMaterial?: string | null;
-            /** @description What the stock or furniture is made of. */
+            /** @description What the stock or furniture is made of. The main material where there is more than one; `materialParts` names each piece. */
             stockMaterial?: string | null;
+            /**
+             * @description What each piece of a part is made of, where the frame, slide, barrel or stock is made of more than one material. Null when every part is one material. The matching field (`barrelMaterial` and so on) holds the main material, the one the part is built on.
+             * @example [
+             *       {
+             *         "part": "barrel",
+             *         "piece": "liner",
+             *         "material": "stainless_steel"
+             *       },
+             *       {
+             *         "part": "barrel",
+             *         "piece": "wrap",
+             *         "material": "carbon_fiber"
+             *       }
+             *     ]
+             */
+            materialParts?: components["schemas"]["MaterialPart"][] | null;
             /**
              * @description Surface finish, e.g. `nitride`, `parkerized`, `cerakote`.
              * @example nDLC
@@ -4792,6 +4977,65 @@ export interface components {
             images?: components["schemas"]["FirearmImage"][];
             /** @description Forces and agencies that have adopted it. */
             users?: components["schemas"]["FirearmUser"][];
+            /** @description An empty weight this record does not state, estimated from one it does, with its range and method. Null when the record states weightEmptyG, or when no sourced magazine mass applies. Never a measured figure: show it as an estimate. */
+            weightEmptyEstimate?: components["schemas"]["WeightEmptyEstimate"] | null;
+        };
+        /** @description One piece of a part made of more than one material. */
+        MaterialPart: {
+            part: components["schemas"]["MaterialPartName"];
+            /** @description Which piece of the part this entry is (a liner, a wrap, a sleeve), from the `MaterialPiece` vocabulary. Null where the source names the material and not the piece. */
+            piece: components["schemas"]["MaterialPiece"] | null;
+            /**
+             * @description What the piece is made of.
+             * @example carbon_fiber
+             */
+            material: string;
+        };
+        /** @description An estimated empty weight: the weight with an empty magazine less the magazine, or the loaded weight less the rounds and the magazine. The magazine mass is taken from a page that states the weight both with and without it, for this firearm or for at least three of its kind and capacity that agree. Computed for each response and never stored in the record. */
+        WeightEmptyEstimate: {
+            /**
+             * @description The estimated empty weight in grams, without a magazine.
+             * @example 616
+             */
+            grams: number;
+            /**
+             * @description The range either side of grams, in grams: the spread of the magazine masses it rests on, plus the cartridge-mass model's error on the rounds.
+             * @example 0
+             */
+            plusMinusG: number;
+            /**
+             * @description Which stated figure it starts from and what is taken off it.
+             * @example empty-magazine-less-magazine
+             * @enum {string}
+             */
+            method: "empty-magazine-less-magazine" | "loaded-less-rounds-and-magazine";
+            /**
+             * @description The stated figure it starts from, in grams: weightEmptyMagazineG or weightLoadedG.
+             * @example 694
+             */
+            fromG: number;
+            /**
+             * @description The empty magazine mass taken off, in grams.
+             * @example 78
+             */
+            magazineG: number;
+            /**
+             * @description firearm: this firearm's own magazine, from a page stating both weights. class: the middle of the sourced magazines of its kind and capacity class.
+             * @example firearm
+             * @enum {string}
+             */
+            magazineBasis: "firearm" | "class";
+            /**
+             * @description The rounds taken off a loaded weight, in grams; null when it starts from the weight with an empty magazine.
+             * @example null
+             */
+            roundsG: number | null;
+            /**
+             * @description Always true: a computed figure, not a measured one.
+             * @example true
+             * @enum {boolean}
+             */
+            estimated: true;
         };
         /** @description Full firearm specification: the record, its relations, and the schematics only the detail route loads. Composed rather than restated: duplicating seventy properties to add one is how two schemas drift apart. */
         FirearmDetail: components["schemas"]["FirearmWithRelations"] & {
@@ -5744,6 +5988,11 @@ export interface components {
             /** @example pending */
             status: components["schemas"]["ReportStatus"];
             /**
+             * @description Whether the reader asked to be credited for this report. It is credited, under their credit name, once a reviewer accepts it (`GET /v1/firearms/{id}/credits`).
+             * @example false
+             */
+            credit?: boolean;
+            /**
              * @description When the record was first added, `YYYY-MM-DD HH:MM:SS` in UTC.
              * @example 2026-08-23T02:00:00.000Z
              */
@@ -5813,6 +6062,16 @@ export interface components {
              * @example true
              */
             active: boolean;
+            /**
+             * @description The client id of the registered app that made this endpoint for you through an OAuth connection, or null for one you made. It is deleted when that connection ends.
+             * @example null
+             */
+            app?: string | null;
+            /**
+             * @description The firearms this endpoint follows: the firearm events and `media.created` arrive for these only. Null follows every firearm.
+             * @example null
+             */
+            firearmIds?: string[] | null;
             /**
              * @description When the record was first added, `YYYY-MM-DD HH:MM:SS` in UTC.
              * @example 2026-08-23T02:00:00.000Z
@@ -6001,6 +6260,11 @@ export interface components {
                  */
                 weightEmptyG?: number | null;
                 /**
+                 * @description Weight in grams with an empty magazine inserted, as the source states it. A stated figure, never an estimate.
+                 * @example 705
+                 */
+                weightEmptyMagazineG?: number | null;
+                /**
                  * @description Loaded weight in grams, with a full magazine.
                  * @example 915
                  */
@@ -6035,6 +6299,11 @@ export interface components {
                  * @example 1.378
                  */
                 weightEmptyLbs?: number | null;
+                /**
+                 * @description Weight in pounds with an empty magazine inserted. Converted from `weightEmptyMagazineG`.
+                 * @example 1.554
+                 */
+                weightEmptyMagazineLbs?: number | null;
                 /**
                  * @description Loaded weight in pounds, with a full magazine. Converted from `weightLoadedG`.
                  * @example 2.017
@@ -6112,6 +6381,24 @@ export interface components {
                 /** @description URL of the thumbnail rendition, for a list or grid. */
                 thumb?: string;
             };
+            /** @description On an SVG asset only (silhouettes and line art): URLs of a PNG copy at each size, for the platforms that refuse SVG. The same asset route with `as=png`. */
+            png?: {
+                /**
+                 * @description URL of the asset at full size.
+                 * @example https://api.gunspec.io/v1/firearms/ak-47/media/2571?as=png&size=full
+                 */
+                full?: string;
+                /**
+                 * @description URL of the mid-size rendition, for a detail page.
+                 * @example https://api.gunspec.io/v1/firearms/ak-47/media/2571?as=png&size=display
+                 */
+                display?: string;
+                /**
+                 * @description URL of the thumbnail rendition, for a list or grid.
+                 * @example https://api.gunspec.io/v1/firearms/ak-47/media/2571?as=png&size=thumb
+                 */
+                thumb?: string;
+            };
             /** @description Attribution required to reuse the asset. Populated wherever the catalogue records it. */
             credit: {
                 /**
@@ -6132,6 +6419,112 @@ export interface components {
                  */
                 license?: string | null;
             };
+            rights: components["schemas"]["MediaRights"];
+        };
+        /** @description A post-ready paragraph about one firearm, built from its record by template, with hashtags apart and the facts it was built from. */
+        FirearmSummary: {
+            /**
+             * @description The firearm's slug, as asked for.
+             * @example glock-g17-gen5
+             */
+            id: string;
+            /**
+             * @description The style asked for.
+             * @example post
+             * @enum {string}
+             */
+            style: "post";
+            /**
+             * @description The language of `text`.
+             * @example en
+             * @enum {string}
+             */
+            locale: "en" | "fr" | "de";
+            /**
+             * @description The paragraph, without hashtags. Each sentence states one recorded fact; a fact the record lacks is left out.
+             * @example Glock 17 Gen5 is a pistol by Glock, introduced in 2017. It is chambered in 9x19mm Parabellum. Action: short recoil. Capacity: 17 rounds. Weight: 0.63 kg empty. Overall length: 202 mm.
+             */
+            text: string;
+            /**
+             * @description Up to five, each with its `#`: the name, the maker, the cartridge and the category, distinct ignoring case.
+             * @example [
+             *       "#Glock17Gen5",
+             *       "#Glock",
+             *       "#9x19mmParabellum",
+             *       "#Pistol"
+             *     ]
+             */
+            hashtags: string[];
+            /**
+             * @description The record's page on the site, for a link in the post.
+             * @example https://gunspec.io/firearms/glock-g17-gen5
+             */
+            url: string;
+            /** @description The values the text was built from, for a caller that lays out its own. */
+            facts: {
+                /**
+                 * @description Display name, as the maker writes it.
+                 * @example Glock 17 Gen5
+                 */
+                name: string;
+                /**
+                 * @description The manufacturer's name.
+                 * @example Glock
+                 */
+                maker: string | null;
+                /**
+                 * @description Year of introduction.
+                 * @example 2017
+                 */
+                year: number | null;
+                /**
+                 * @description The primary cartridge's name.
+                 * @example 9x19mm Parabellum
+                 */
+                calibre: string | null;
+                /**
+                 * @description How many further cartridges the firearm is listed in, beyond `calibre`.
+                 * @example 0
+                 */
+                otherCalibres: number;
+                /**
+                 * @description The action type, from the `actionType` vocabulary.
+                 * @example short_recoil
+                 */
+                action: string | null;
+                /**
+                 * @description Standard magazine capacity in rounds.
+                 * @example 17
+                 */
+                capacity: number | null;
+                /**
+                 * @description Unloaded weight in grams, without magazine.
+                 * @example 625
+                 */
+                weightEmptyG: number | null;
+                /**
+                 * @description Overall length in millimetres, stock extended where it folds or collapses.
+                 * @example 202
+                 */
+                overallLengthMm: number | null;
+                /**
+                 * @description The category id.
+                 * @example pistol
+                 */
+                category: string | null;
+            };
+        };
+        /** @description Who owns an asset and whether it may be posted elsewhere, derived from its `credit` on every response. `gunspec` assets (our renders, silhouettes and drawings) are `free`. A third party's is `free` under CC0 or the public domain, `with_credit` under a CC BY family licence, and `no` under a NonCommercial licence, an unrecognised one or none. */
+        MediaRights: {
+            /** @example gunspec */
+            owner: components["schemas"]["MediaOwner"];
+            /** @example free */
+            republish: components["schemas"]["MediaRepublish"];
+            /**
+             * @description The licence as recorded, or `GunSpec generated` for our own work when none is. Null when nothing is recorded.
+             * @example GunSpec generated
+             */
+            license: string | null;
         };
         /** @description One sampled point of the ballistic solution. Distances are sampled at 0, 50, 100, 200, 300, 400, 500, 600, 800 and 1000 m. */
         TrajectoryPoint: {
@@ -6328,6 +6721,17 @@ export interface components {
             rank?: number | null;
             /** @description Every image this firearm has, silhouette first. Empty when none are on file. */
             images?: components["schemas"]["InlineMediaItem"][];
+            /**
+             * @description The firearm's alternate name the query matched, when its own name did not: a special edition is filed as an alternate name on the model it is an edition of, so searching for the edition returns the model with the edition's name here. Null when the record's own name matched, or the match came from the maker, a caliber or the description.
+             * @example 92FS Diamond
+             */
+            matched_name?: string | null;
+            /**
+             * @description `edition` when `matched_name` is an edition of this model (a limited, anniversary, engraved or finish edition), `alternate` when it is another name for it. Null when `matched_name` is null.
+             * @example edition
+             * @enum {string|null}
+             */
+            matched_name_kind?: "alternate" | "edition" | null;
         };
         /** @description One favorited firearm, enough to render a card without a second call. **The field names are snake_case here**, like the search results and unlike `/v1/firearms`. `firearm_id` and `id` carry the same slug. */
         FavoriteFirearm: {
@@ -6932,7 +7336,7 @@ export interface components {
         /** @description One run of the contract suite: every documented operation called against this API and held against this document. Produced by `scripts/smoke/` in CI. Uptime is a separate question and a separate system - this says whether what the API answers is still what the reference promises. */
         ApiContractRun: {
             /**
-             * @description What the run measured: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited.
+             * @description What the run measured: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited, and the maker, standards and government pages behind quoted figures read again to see they still state what was quoted.
              * @example api
              * @enum {string}
              */
@@ -7711,7 +8115,7 @@ export interface operations {
                  */
                 caliber?: string;
                 /**
-                 * @description Filter by category slug
+                 * @description Filter by category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -7824,7 +8228,7 @@ export interface operations {
                  */
                 manufacturer?: string;
                 /**
-                 * @description Only matches in this category slug
+                 * @description Only matches in this category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -7952,10 +8356,25 @@ export interface operations {
                              */
                             firearmId?: string | null;
                             /**
+                             * @description The catalogued name of the resolved record. A query sent as another name the firearm is known by, or as the id of a record since merged into this one, still answers with the current model here. Null unless `resolved`.
+                             * @example Glock 19 Gen5
+                             */
+                            name?: string | null;
+                            /**
+                             * @description The maker of the resolved record, or null where the record has none or nothing resolved.
+                             * @example Glock
+                             */
+                            manufacturerName?: string | null;
+                            /**
                              * @description How the resolution was made, or null when nothing resolved. Never `fuzzy`: a suggestion is not a resolution.
                              * @example shorthand
                              */
                             match?: string | null;
+                            /**
+                             * @description The catalogued spelling that matched. With `match: "alternate"` it is the other name the firearm is known by. Null unless `resolved`.
+                             * @example G19 Gen5
+                             */
+                            matchedAlias?: string | null;
                             /**
                              * @description Confidence in the resolution, 0 to 1. Derived from how much of the query a catalogued spelling accounted for and how strong that spelling is as evidence.
                              * @example 0.6
@@ -7998,6 +8417,25 @@ export interface operations {
                                  */
                                 score?: number;
                             }[];
+                            /** @description Set when the query names something the catalog knows and deliberately does not hold as a firearm: an unfinished frame or receiver, an upper assembly, or a work tool such as a captive-bolt livestock stunner. `status` stays `not_found`; this says why. Null otherwise. */
+                            nonFirearm?: {
+                                /**
+                                 * @description The id of the part or tool record.
+                                 * @example geissele-urgi
+                                 */
+                                id: string;
+                                /**
+                                 * @description Its name.
+                                 * @example Geissele URGI
+                                 */
+                                name: string;
+                                /**
+                                 * @description What it is: an unfinished `frame` or `receiver`, an `upper` assembly, another `part`, or a work `tool` that fires nothing.
+                                 * @example upper
+                                 * @enum {string}
+                                 */
+                                kind: "frame" | "part" | "receiver" | "tool" | "upper";
+                            } | null;
                         };
                     };
                 };
@@ -8074,10 +8512,25 @@ export interface operations {
                                  */
                                 firearmId?: string | null;
                                 /**
+                                 * @description The catalogued name of the resolved record. A query sent as another name the firearm is known by, or as the id of a record since merged into this one, still answers with the current model here. Null unless `resolved`.
+                                 * @example Glock 19 Gen5
+                                 */
+                                name?: string | null;
+                                /**
+                                 * @description The maker of the resolved record, or null where the record has none or nothing resolved.
+                                 * @example Glock
+                                 */
+                                manufacturerName?: string | null;
+                                /**
                                  * @description How the resolution was made, or null when nothing resolved. Never `fuzzy`: a suggestion is not a resolution.
                                  * @example shorthand
                                  */
                                 match?: string | null;
+                                /**
+                                 * @description The catalogued spelling that matched. With `match: "alternate"` it is the other name the firearm is known by. Null unless `resolved`.
+                                 * @example G19 Gen5
+                                 */
+                                matchedAlias?: string | null;
                                 /**
                                  * @description Confidence in the resolution, 0 to 1. Derived from how much of the query a catalogued spelling accounted for and how strong that spelling is as evidence.
                                  * @example 0.6
@@ -8120,6 +8573,25 @@ export interface operations {
                                      */
                                     score?: number;
                                 }[];
+                                /** @description Set when the query names something the catalog knows and deliberately does not hold as a firearm: an unfinished frame or receiver, an upper assembly, or a work tool such as a captive-bolt livestock stunner. `status` stays `not_found`; this says why. Null otherwise. */
+                                nonFirearm?: {
+                                    /**
+                                     * @description The id of the part or tool record.
+                                     * @example geissele-urgi
+                                     */
+                                    id: string;
+                                    /**
+                                     * @description Its name.
+                                     * @example Geissele URGI
+                                     */
+                                    name: string;
+                                    /**
+                                     * @description What it is: an unfinished `frame` or `receiver`, an `upper` assembly, another `part`, or a work `tool` that fires nothing.
+                                     * @example upper
+                                     * @enum {string}
+                                     */
+                                    kind: "frame" | "part" | "receiver" | "tool" | "upper";
+                                } | null;
                             }[];
                         };
                     };
@@ -8549,6 +9021,59 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    getFirearmSummary: {
+        parameters: {
+            query?: {
+                /** @description What the text is for, and `post` when omitted. `post` is the one style: a paragraph short enough for any platform, with hashtags apart */
+                style?: "post";
+                /**
+                 * @description Language of the text and the category hashtag
+                 * @example en
+                 */
+                locale?: "en" | "fr" | "de";
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Resource slug ID
+                 * @example glock-g17-gen5
+                 */
+                id: components["parameters"]["slugId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a post-ready summary */
+            200: {
+                headers: {
+                    "X-Daily-Limit": components["headers"]["DailyLimit"];
+                    "X-Daily-Remaining": components["headers"]["DailyRemaining"];
+                    "X-Daily-Reset": components["headers"]["DailyReset"];
+                    "X-Monthly-Limit": components["headers"]["MonthlyLimit"];
+                    "X-Monthly-Remaining": components["headers"]["MonthlyRemaining"];
+                    "X-Monthly-Reset": components["headers"]["MonthlyReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Always true on a successful response. Every error carries `false` and an `error` object instead.
+                         * @example true
+                         */
+                        success: boolean;
+                        data: components["schemas"]["FirearmSummary"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     listFirearmMedia: {
         parameters: {
             query?: {
@@ -8557,6 +9082,8 @@ export interface operations {
                  * @example feature_icon
                  */
                 kind?: "silhouette" | "render" | "photo" | "schematic" | "model" | "feature_icon";
+                /** @description Return only the assets whose `rights.republish` is this value. `free` lists what may be posted with no credit line: our own renders, silhouettes and drawings, and anything in the public domain */
+                republish?: "free" | "with_credit" | "no";
             };
             header?: never;
             path: {
@@ -8608,6 +9135,8 @@ export interface operations {
                 format?: "raw" | "datauri" | "json";
                 /** @description WebP by default: `display` is full size with transparency, `thumb` a small preview, `full` the uploaded file (usually PNG). A missing derivative falls back to the original */
                 size?: "full" | "display" | "thumb";
+                /** @description The largest file you can take, in bytes. Without `size`, serves the largest of `full`, `display` and `thumb` that is at most this big, and answers 400 with the smallest size when none is. With `size`, that size must fit. With `format=datauri` the 256KB cap still applies */
+                max_bytes?: number;
                 /** @description Silhouettes only: inject a stroke so line art reads on any background */
                 stroke_width?: number;
                 /**
@@ -8615,6 +9144,10 @@ export interface operations {
                  * @example white
                  */
                 stroke_color?: string;
+                /** @description SVG assets only (silhouettes and line art): serve a PNG copy instead, `size` pixels wide (`full` 2400, `display` 1200, `thumb` 400), for the platforms that refuse SVG. Works with `format=raw` and the stroke parameters. Each copy is drawn once and kept. A raster asset asked for as PNG answers 400; the item's `png` block lists these URLs */
+                as?: "png";
+                /** @description With `as=png`: the ground under the drawing. `white` by default, since a transparent line drawing vanishes on a dark feed */
+                background?: "white" | "transparent";
             };
             header?: never;
             path: {
@@ -9417,7 +9950,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Restrict the draw to a category slug
+                 * @description Restrict the draw to a category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -9524,7 +10057,7 @@ export interface operations {
                  */
                 stat: "lightest" | "heaviest" | "longest-range" | "highest-rof" | "most-compact" | "highest-capacity" | "most-powerful";
                 /**
-                 * @description Restrict the ranking to a category slug
+                 * @description Restrict the ranking to a category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -10014,7 +10547,7 @@ export interface operations {
                  */
                 feature: string;
                 /**
-                 * @description Restrict to a category slug
+                 * @description Restrict to a category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -10531,7 +11064,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Restrict the ranking to a category slug
+                 * @description Restrict the ranking to a category slug, one of the ids `GET /v1/categories` lists
                  * @example rifle
                  */
                 category?: string;
@@ -10663,7 +11196,7 @@ export interface operations {
                  */
                 to?: number;
                 /**
-                 * @description Restrict to a category slug
+                 * @description Restrict to a category slug, one of the ids `GET /v1/categories` lists
                  * @example rifle
                  */
                 category?: string;
@@ -12189,7 +12722,7 @@ export interface operations {
                         data: {
                             /**
                              * @description Firearms in the catalog.
-                             * @example 8629
+                             * @example 8757
                              */
                             total_firearms?: number;
                             /**
@@ -12370,7 +12903,7 @@ export interface operations {
                         data: {
                             /**
                              * @description Total records matching the query across every page.
-                             * @example 8629
+                             * @example 8757
                              */
                             total?: number;
                             /**
@@ -12473,7 +13006,7 @@ export interface operations {
                 /** @description How many to return */
                 limit?: number;
                 /**
-                 * @description Restrict to a category slug
+                 * @description Restrict to a category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -12921,7 +13454,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Restrict to a category slug
+                 * @description Restrict to a category slug, one of the ids `GET /v1/categories` lists
                  * @example rifle
                  */
                 category?: string;
@@ -12977,7 +13510,7 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Restrict to a category slug
+                 * @description Restrict to a category slug, one of the ids `GET /v1/categories` lists
                  * @example pistol
                  */
                 category?: string;
@@ -13138,7 +13671,7 @@ export interface operations {
                             firearms?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8629
+                                 * @example 8757
                                  */
                                 total?: number;
                                 /**
@@ -13154,7 +13687,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8629
+                                         * @example 8757
                                          */
                                         filled?: number;
                                         /**
@@ -13169,7 +13702,7 @@ export interface operations {
                             calibers?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8629
+                                 * @example 8757
                                  */
                                 total?: number;
                                 /**
@@ -13185,7 +13718,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8629
+                                         * @example 8757
                                          */
                                         filled?: number;
                                         /**
@@ -13200,7 +13733,7 @@ export interface operations {
                             manufacturers?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8629
+                                 * @example 8757
                                  */
                                 total?: number;
                                 /**
@@ -13216,7 +13749,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8629
+                                         * @example 8757
                                          */
                                         filled?: number;
                                         /**
@@ -13327,7 +13860,7 @@ export interface operations {
                                 entity?: string;
                                 /**
                                  * @description How many records that catalog holds.
-                                 * @example 8629
+                                 * @example 8757
                                  */
                                 total?: number;
                                 /** @description Keyed by kind: `silhouette`, `photo`, `render`, `model`, `schematic`. Each carries `records`, `assets` and `coveragePct`. */
@@ -13556,6 +14089,70 @@ export interface operations {
                                      *     ]
                                      */
                                     affected: string[];
+                                    /**
+                                     * @description Research that could not settle the task and left it for a person, in the order it was recorded: what was searched and why it is not settled, the pages that came closest in their own words, and the change it would make. Empty when none was recorded.
+                                     * @example [
+                                     *       {
+                                     *         "reasoning": "modernfirearms.net gives 'empty: 2.6 kg, loaded w. scope PSO-1: 3.41 kg'. The loaded figure includes the PSO-1 scope, so it is not the weight with a full magazine; a person decides whether to remove it or keep it with a note.",
+                                     *         "leads": [
+                                     *           {
+                                     *             "url": "https://modernfirearms.net/en/sniper-rifles/russia-sniper-rifles/vss-eng/",
+                                     *             "quote": "Weight : empty: 2.6 kg, loaded w. scope PSO-1: 3.41 kg",
+                                     *             "sourceKind": "reference"
+                                     *           }
+                                     *         ],
+                                     *         "reviewedAt": "2026-10-20"
+                                     *       }
+                                     *     ]
+                                     */
+                                    reviewed: {
+                                        /**
+                                         * @description What was searched and found, and why it does not settle the task.
+                                         * @example No page gives a loaded weight.
+                                         */
+                                        reasoning: string | null;
+                                        /** @description The pages that came closest, each with the words on it. */
+                                        leads: {
+                                            /**
+                                             * @description The page.
+                                             * @example https://modernfirearms.net/en/sniper-rifles/russia-sniper-rifles/vss-eng/
+                                             */
+                                            url: string;
+                                            /**
+                                             * @description The words on the page, verbatim.
+                                             * @example Weight : empty: 2.6 kg, loaded w. scope PSO-1: 3.41 kg
+                                             */
+                                            quote: string;
+                                            /**
+                                             * @description What kind of source the page is: `manufacturer`, `press`, `reference`, `government` or `other`.
+                                             * @example reference
+                                             */
+                                            sourceKind: string | null;
+                                        }[];
+                                        /** @description The change the research would make once a person settles it; `to` is null for a value it would remove. */
+                                        proposed: {
+                                            /**
+                                             * @description The record field, as the record file names it.
+                                             * @example specifications.weight_loaded_g
+                                             */
+                                            field: string;
+                                            /**
+                                             * @description The value the record holds.
+                                             * @example 1483
+                                             */
+                                            from: unknown;
+                                            /**
+                                             * @description The value proposed, or null to remove it.
+                                             * @example null
+                                             */
+                                            to: unknown;
+                                        }[];
+                                        /**
+                                         * @description The day the note was written.
+                                         * @example 2026-10-20
+                                         */
+                                        reviewedAt: string | null;
+                                    }[];
                                 };
                                 /**
                                  * @description What the asset is: `silhouette`, `render`, `photo`, `schematic`, `model`. `/v1/firearms/{id}/media/{selector}` addresses an asset by this.
@@ -14659,7 +15256,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Get per-record confidence scores */
+            /** @description Get per-record confidence and completeness */
             200: {
                 headers: {
                     "X-Daily-Limit": components["headers"]["DailyLimit"];
@@ -14690,10 +15287,33 @@ export interface operations {
                              */
                             name?: string;
                             /**
-                             * @description How completely the record is specified and how well it is sourced, 0 to 1. A record-level completeness and provenance measure, **not** a per-field probability of correctness. `dataConfidence` on the camelCase endpoints.
+                             * @description How well the record is sourced, 0 to 1. Says nothing about how many fields it fills.
                              * @example 0.42
                              */
                             data_confidence?: number;
+                            /**
+                             * @description Filled expected fields over expected fields, 0 to 1. Says nothing about whether the figures are right.
+                             * @example 0.75
+                             */
+                            completeness?: number;
+                            /**
+                             * @description How many figures a firearm of this kind is expected to state: weight, length, barrel, capacity, action and trigger for every firearm, plus height and width for a handgun and twist for a rifled long gun.
+                             * @example 8
+                             */
+                            expected_fields?: number;
+                            /**
+                             * @description How many of those the record holds.
+                             * @example 6
+                             */
+                            filled_fields?: number;
+                            /**
+                             * @description The expected fields the record leaves empty.
+                             * @example [
+                             *       "height_mm",
+                             *       "width_mm"
+                             *     ]
+                             */
+                            missing_fields?: string[];
                         }[];
                         pagination?: components["schemas"]["Pagination"];
                     };
@@ -14793,7 +15413,7 @@ export interface operations {
                 /** @description Which stat to tier by */
                 stat?: "damage" | "accuracy" | "range" | "fireRate" | "mobility" | "recoilControl" | "reloadSpeed" | "concealment";
                 /**
-                 * @description Restrict the tier list to a category slug
+                 * @description Restrict the tier list to a category slug, one of the ids `GET /v1/categories` lists
                  * @example rifle
                  */
                 category?: string;
@@ -15695,6 +16315,16 @@ export interface operations {
                     suggestedValue?: string;
                     /** @description Pages the reporter cited in support. */
                     references?: string[];
+                    /**
+                     * @description Credit me for this report once a reviewer accepts it. Off unless sent.
+                     * @example false
+                     */
+                    credit?: boolean;
+                    /**
+                     * @description The name to be credited under, saved to your account for every credited report (2 to 40 characters, moderated, unique). An empty string clears it and withdraws every credit.
+                     * @example Range Officer Dan
+                     */
+                    creditName?: string;
                 };
             };
         };
@@ -16479,12 +17109,14 @@ export interface operations {
                      */
                     url: string;
                     /** @description Event types this endpoint is subscribed to. The full list is on the `POST` operation. */
-                    events: ("firearm.created" | "firearm.updated" | "firearm.deleted" | "firearm.variant.updated" | "firearm.source.changed" | "firearm.confidence.changed" | "manufacturer.created" | "manufacturer.updated" | "manufacturer.deleted" | "caliber.created" | "caliber.updated" | "caliber.deleted" | "category.created" | "category.updated" | "category.deleted" | "image.created" | "image.deleted" | "catalog.resynced")[];
+                    events: ("firearm.created" | "firearm.updated" | "firearm.deleted" | "firearm.variant.updated" | "firearm.source.changed" | "firearm.confidence.changed" | "manufacturer.created" | "manufacturer.updated" | "manufacturer.deleted" | "caliber.created" | "caliber.updated" | "caliber.deleted" | "category.created" | "category.updated" | "category.deleted" | "image.created" | "image.deleted" | "media.created" | "catalog.resynced")[];
                     /**
                      * @description Prose summary of the record, where one has been written.
                      * @example Production ingest
                      */
                     description?: string;
+                    /** @description Firearm ids to follow, at most 500: the firearm events and `media.created` arrive for these only, while `firearm.created` always arrives. Omit to follow every firearm. */
+                    firearmIds?: string[];
                 };
             };
         };
@@ -16586,7 +17218,7 @@ export interface operations {
                      */
                     url?: string;
                     /** @description Event types this endpoint is subscribed to. The full list is on the `POST` operation. */
-                    events?: ("firearm.created" | "firearm.updated" | "firearm.deleted" | "firearm.variant.updated" | "firearm.source.changed" | "firearm.confidence.changed" | "manufacturer.created" | "manufacturer.updated" | "manufacturer.deleted" | "caliber.created" | "caliber.updated" | "caliber.deleted" | "category.created" | "category.updated" | "category.deleted" | "image.created" | "image.deleted" | "catalog.resynced")[];
+                    events?: ("firearm.created" | "firearm.updated" | "firearm.deleted" | "firearm.variant.updated" | "firearm.source.changed" | "firearm.confidence.changed" | "manufacturer.created" | "manufacturer.updated" | "manufacturer.deleted" | "caliber.created" | "caliber.updated" | "caliber.deleted" | "category.created" | "category.updated" | "category.deleted" | "image.created" | "image.deleted" | "media.created" | "catalog.resynced")[];
                     /**
                      * @description Prose summary of the record, where one has been written.
                      * @example Production ingest
@@ -16597,6 +17229,8 @@ export interface operations {
                      * @example true
                      */
                     active?: boolean;
+                    /** @description The firearms to follow, or null to follow every firearm again. */
+                    firearmIds?: string[] | null;
                 };
             };
         };
@@ -17442,7 +18076,7 @@ export interface operations {
     getContractBadge: {
         parameters: {
             query?: {
-                /** @description Which product or data suite to report: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited. */
+                /** @description Which product or data suite to report: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited, and the maker, standards and government pages behind quoted figures read again to see they still state what was quoted. */
                 surface?: "api" | "mcp" | "fitment" | "catalogue" | "integrity" | "plausibility" | "anomalies" | "cartridges" | "materials" | "corroboration" | "sources" | "manufacturers" | "links";
                 /** @description Which environment's run to report. Production unless asked otherwise. */
                 env?: "production" | "staging" | "local";
@@ -17492,7 +18126,7 @@ export interface operations {
                  */
                 check: string;
                 /**
-                 * @description Which product or data suite the run measured: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited. Defaults to `api`.
+                 * @description Which product or data suite the run measured: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited, and the maker, standards and government pages behind quoted figures read again to see they still state what was quoted. Defaults to `api`.
                  * @example catalogue
                  */
                 surface?: "api" | "mcp" | "fitment" | "catalogue" | "integrity" | "plausibility" | "anomalies" | "cartridges" | "materials" | "corroboration" | "sources" | "manufacturers" | "links";
@@ -17649,7 +18283,7 @@ export interface operations {
                  */
                 env?: "production" | "staging" | "local";
                 /**
-                 * @description Which product or data suite the run measured: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited. Defaults to `api`.
+                 * @description Which product or data suite the run measured: `api` for this REST API, `mcp` for the hosted MCP server, `fitment` for the attachment compatibility suite, `catalogue` for the catalogue record checks: every file against its schema, no company under two ids, and no firearm whose fields cannot all be true, `integrity` for the integrity checks: figures, prose and feature lists copied between unrelated guns, citations that are not evidence, timelines, weight against size, and confidence against evidence, `plausibility` for the plausibility checks: a loaded weight against the empty one and its magazine, a gun older than its cartridge, figures in the wrong unit, energy against velocity, variants that disagree with their family, and the same gun filed twice, `anomalies` for the statistical anomaly checks: a figure unusually far from its family's or its cohort's median, and a barrel an unusual share of its gun's length; each a figure to verify, not one shown wrong, `cartridges` for the cartridge checks: energy against bullet and velocity, pressure in MPa against psi, dimensions no case can have, a bullet against the calibre its name states, a cartridge older than its parent, and each load against its cartridge, `materials` for the materials registry: every material's density quoted from a page that still states it, within the range it declares, and every material value the catalogue uses covered, so the mass checks read sourced densities, `corroboration` for the corroboration checks: firearm figures compared with a second, independent source (Wikidata), `sources` for the source checks: how many records cite their own maker or another authority, and which heavily cited sites the source hierarchy cannot yet name, `manufacturers` for the manufacturer checks: every manufacturer record held against Wikidata for its website, founding year, country and whether it still trades, `links` for the link checks: every manufacturer website and every cited source asked whether it still answers and is still the page cited, and the maker, standards and government pages behind quoted figures read again to see they still state what was quoted. Defaults to `api`.
                  * @example api
                  */
                 surface?: "api" | "mcp" | "fitment" | "catalogue" | "integrity" | "plausibility" | "anomalies" | "cartridges" | "materials" | "corroboration" | "sources" | "manufacturers" | "links";
@@ -21814,6 +22448,750 @@ export interface operations {
                                  * @example 2026-09-18
                                  */
                                 publishedAt?: string | null;
+                            }[];
+                        }[];
+                        pagination?: components["schemas"]["Pagination"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getFirearmCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Firearm slug
+                 * @example glock-g43x
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List who corrected a firearm's record */
+            200: {
+                headers: {
+                    "X-Daily-Limit": components["headers"]["DailyLimit"];
+                    "X-Daily-Remaining": components["headers"]["DailyRemaining"];
+                    "X-Daily-Reset": components["headers"]["DailyReset"];
+                    "X-Monthly-Limit": components["headers"]["MonthlyLimit"];
+                    "X-Monthly-Remaining": components["headers"]["MonthlyRemaining"];
+                    "X-Monthly-Reset": components["headers"]["MonthlyReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Always true on a successful response. Every error carries `false` and an `error` object instead.
+                         * @example true
+                         */
+                        success: boolean;
+                        /** @description Credited reports on this record, newest first. At most 100. */
+                        data: {
+                            /**
+                             * @description The name the reader chose to be credited under.
+                             * @example Range Officer Dan
+                             */
+                            name?: string;
+                            /**
+                             * @description The part of the record the report was about.
+                             * @example specs
+                             * @enum {string}
+                             */
+                            section?: "game-stats" | "specs" | "ballistics" | "barrel" | "materials" | "operating" | "calibers" | "users" | "description";
+                            /**
+                             * @description What the reader said was wrong: a figure that was incorrect, missing or outdated.
+                             * @example incorrect
+                             * @enum {string}
+                             */
+                            issueType?: "incorrect" | "missing" | "outdated";
+                            /**
+                             * @description When a reviewer accepted the report (ISO 8601).
+                             * @example 2026-12-19T13:05:44.000Z
+                             */
+                            creditedAt?: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listContributors: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 to 10,000 */
+                page?: components["parameters"]["page"];
+                /** @description Items per page (max 100) */
+                per_page?: components["parameters"]["per_page"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List readers credited for corrections */
+            200: {
+                headers: {
+                    "X-Daily-Limit": components["headers"]["DailyLimit"];
+                    "X-Daily-Remaining": components["headers"]["DailyRemaining"];
+                    "X-Daily-Reset": components["headers"]["DailyReset"];
+                    "X-Monthly-Limit": components["headers"]["MonthlyLimit"];
+                    "X-Monthly-Remaining": components["headers"]["MonthlyRemaining"];
+                    "X-Monthly-Reset": components["headers"]["MonthlyReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Always true on a successful response. Every error carries `false` and an `error` object instead.
+                         * @example true
+                         */
+                        success: boolean;
+                        /** @description One page of results. Use `pagination` to walk the rest. */
+                        data: {
+                            /**
+                             * @description The name the reader chose to be credited under.
+                             * @example Range Officer Dan
+                             */
+                            name?: string;
+                            /**
+                             * @description How many of their reports a reviewer accepted.
+                             * @example 4
+                             */
+                            accepted?: number;
+                            /**
+                             * @description How many different firearms those reports corrected.
+                             * @example 3
+                             */
+                            firearms?: number;
+                            /**
+                             * @description When their most recent report was accepted (ISO 8601).
+                             * @example 2026-12-19T13:05:44.000Z
+                             */
+                            latestAt?: string;
+                        }[];
+                        pagination?: components["schemas"]["Pagination"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listChanges: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 to 10,000 */
+                page?: components["parameters"]["page"];
+                /** @description Items per page (max 100) */
+                per_page?: components["parameters"]["per_page"];
+                /**
+                 * @description Entries on or after this ISO date or UTC instant, or after this `seq`
+                 * @example 2026-10-01
+                 */
+                since?: string;
+                /** @description Entries on or before this ISO date (the whole day) or UTC instant */
+                until?: string;
+                /** @description Only changes to this kind of record */
+                entity?: "firearm" | "manufacturer" | "caliber" | "catalog";
+                /** @description Only this kind of change */
+                event?: "created" | "updated" | "deleted" | "merged" | "resynced";
+                /**
+                 * @description Only changes to this manufacturer's firearms, or to the manufacturer itself
+                 * @example glock
+                 */
+                manufacturer?: string;
+                /** @description Newest first, or oldest first for reading forward from a `seq` */
+                order?: "asc" | "desc";
+            };
+            header?: {
+                /** @description The `ETag` from a previous response. If the body would be byte-identical, the API answers `304 Not Modified` with no body. A 304 counts toward the per-minute rate limit but not the daily request allowance. */
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List changes to the catalogue */
+            200: {
+                headers: {
+                    "X-Daily-Limit": components["headers"]["DailyLimit"];
+                    "X-Daily-Remaining": components["headers"]["DailyRemaining"];
+                    "X-Daily-Reset": components["headers"]["DailyReset"];
+                    "X-Monthly-Limit": components["headers"]["MonthlyLimit"];
+                    "X-Monthly-Remaining": components["headers"]["MonthlyRemaining"];
+                    "X-Monthly-Reset": components["headers"]["MonthlyReset"];
+                    /** @description A hash of this exact response body, for this plan. Send it back as `If-None-Match` to revalidate cheaply. It is per-response rather than per-record: two plans receive different fields for the same record and therefore different tags. To compare a record across plans, use the `version` field on the record itself. */
+                    ETag?: string;
+                    /** @description How long this response may be kept. This endpoint sends `public, max-age=60, s-maxage=300, stale-while-revalidate=60`. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Always true on a successful response. Every error carries `false` and an `error` object instead.
+                         * @example true
+                         */
+                        success: boolean;
+                        /** @description One page of results. Use `pagination` to walk the rest. */
+                        data: {
+                            /**
+                             * @description The entry's position in the feed. Increases with every entry; store the highest you have read and pass it as `since` to continue from there.
+                             * @example 48213
+                             */
+                            seq?: number;
+                            /**
+                             * @description What kind of record changed. `catalog` is a `resynced` entry, which belongs to no one record.
+                             * @example firearm
+                             * @enum {string}
+                             */
+                            entity?: "firearm" | "manufacturer" | "caliber" | "catalog";
+                            /**
+                             * @description The record's id, for `GET /v1/{entity}s/{id}`. Null on a `resynced` entry.
+                             * @example glock-19-gen5
+                             */
+                            id?: string | null;
+                            /**
+                             * @description `created`, `updated`, `deleted`, `merged` (folded into the record named by `mergedInto`), or `resynced`: too many records changed at once to list, so re-read what you hold.
+                             * @example updated
+                             * @enum {string}
+                             */
+                            event?: "created" | "updated" | "deleted" | "merged" | "resynced";
+                            /**
+                             * @description When the change was recorded, ISO 8601 UTC.
+                             * @example 2026-10-20T03:15:00Z
+                             */
+                            at?: string;
+                            /**
+                             * @description The record's `version` after the change. Null for a removal.
+                             * @example 8c1f3a90d24b
+                             */
+                            version?: string | null;
+                            /**
+                             * @description For `merged`, the id of the record it was folded into. An old id also answers with that record.
+                             * @example null
+                             */
+                            mergedInto?: string | null;
+                            /**
+                             * @description The record's name when it changed, kept after it is removed.
+                             * @example Glock 19 Gen5
+                             */
+                            name?: string | null;
+                            /** @description The maker of a firearm, or the manufacturer itself, when it changed. */
+                            manufacturer?: {
+                                /**
+                                 * @description Manufacturer id.
+                                 * @example glock
+                                 */
+                                id: string;
+                                /**
+                                 * @description Manufacturer name.
+                                 * @example Glock
+                                 */
+                                name: string | null;
+                            } | null;
+                            /** @description For `updated`, the fields that moved. Null when the change happened before an earlier version of the record had been kept, so it is known to have changed and no more. */
+                            fields?: {
+                                /**
+                                 * @description The field as the record names it; a nested field is a dotted path.
+                                 * @example barrelLengthMm
+                                 */
+                                field: string;
+                                /**
+                                 * @description The value before the change. Null when the field was empty.
+                                 * @example 102
+                                 */
+                                before: unknown;
+                                /**
+                                 * @description The value after the change. Null when the field was emptied.
+                                 * @example 106
+                                 */
+                                after: unknown;
+                                /**
+                                 * @description Present and true when a long value was cut to its start; the record holds the rest.
+                                 * @example true
+                                 */
+                                truncated?: boolean;
+                                /**
+                                 * @description Present and true when your plan does not include this field: it moved, and `before` and `after` are null.
+                                 * @example true
+                                 */
+                                withheld?: boolean;
+                            }[] | null;
+                            /**
+                             * @description For `resynced`, how many records the rewrite touched.
+                             * @example null
+                             */
+                            changedCount?: number | null;
+                            /** @description A firearm's current pictures, for showing the entry. Empty for a removed record and for other kinds of record. */
+                            images?: {
+                                /**
+                                 * @description Image id.
+                                 * @example 812
+                                 */
+                                id?: number;
+                                /**
+                                 * @description Where to fetch it.
+                                 * @example https://api.gunspec.io/v1/firearms/glock-19-gen5/images/812
+                                 */
+                                url?: string;
+                                /**
+                                 * @description What kind of picture it is.
+                                 * @example render
+                                 */
+                                kind?: string;
+                                /**
+                                 * @description Alternative text.
+                                 * @example Glock 19 Gen5, left side
+                                 */
+                                alt?: string | null;
+                                /**
+                                 * @description Width in pixels.
+                                 * @example 1600
+                                 */
+                                width?: number | null;
+                                /**
+                                 * @description Height in pixels.
+                                 * @example 900
+                                 */
+                                height?: number | null;
+                            }[];
+                            /** @description The quality tasks behind the change, at most three, newest first: the task on the same record and field whose fix or accepted answer closed it, up to two days after or sixty days before the change. Empty when none is linked. */
+                            tasks?: {
+                                /**
+                                 * @description The task's number, for `GET /v1/data/tasks/{id}`.
+                                 * @example 13325
+                                 */
+                                number: number | null;
+                                /**
+                                 * @description The task's key.
+                                 * @example contradiction:quality.firearm-loaded-weight-fits-empty:a-762
+                                 */
+                                key: string;
+                                /**
+                                 * @description What kind of task it is.
+                                 * @example contradiction
+                                 */
+                                kind: string;
+                                /**
+                                 * @description The quality check that raised it.
+                                 * @example firearm-loaded-weight-fits-empty
+                                 */
+                                check: string | null;
+                                /**
+                                 * @description The check's name, readable.
+                                 * @example Firearm loaded weight fits empty
+                                 */
+                                title: string;
+                                /**
+                                 * @description What the check found on this record, in one sentence.
+                                 * @example Empty 3.60 kg, loaded 4.00 kg, a difference of 400 g; 30 rounds and a magazine should add 466 to 1065 g.
+                                 */
+                                why: string | null;
+                                /**
+                                 * @description `fixed` where the record was corrected so the check no longer finds it; otherwise how an accepted answer ended.
+                                 * @example fixed
+                                 * @enum {string}
+                                 */
+                                outcome: "fixed" | "resolved" | "unverifiable" | "not_a_fault";
+                                /**
+                                 * @description When the task closed.
+                                 * @example 2026-10-20T21:05:20Z
+                                 */
+                                closedAt: string | null;
+                                /** @description What the research found: the value a source states and the page, or why the value was removed. Null when nothing was recorded, or when the task is withheld. */
+                                finding: {
+                                    /**
+                                     * @description `found`: a source states the value now on the record. `removed`: no source states it, so it was taken off. The others are the answer a person accepted.
+                                     * @example removed
+                                     * @enum {string}
+                                     */
+                                    verdict: "found" | "removed" | "not_a_fault" | "unverifiable" | "resolved";
+                                    /**
+                                     * @description The reasoning, cut to a few sentences.
+                                     * @example Neither page gives a loaded weight, so the record's 4000 g is unsourced. Loaded is nulled.
+                                     */
+                                    summary: string | null;
+                                    /**
+                                     * @description The value the source states, where one was found.
+                                     * @example null
+                                     */
+                                    value: unknown;
+                                    /** @description The page the finding rests on. */
+                                    source: {
+                                        /**
+                                         * @description The page.
+                                         * @example https://example.com/spec
+                                         */
+                                        url: string;
+                                        /**
+                                         * @description The words on the page, where quoted.
+                                         * @example null
+                                         */
+                                        quote: string | null;
+                                    } | null;
+                                    /**
+                                     * @description `redback` when our research agent's answer was accepted; null when the team's fix closed it.
+                                     * @example null
+                                     * @enum {string|null}
+                                     */
+                                    agent: "redback" | null;
+                                } | null;
+                                /**
+                                 * @description Present and true when every field the task concerns is above your plan: `finding` is null and `why` is the check's rule.
+                                 * @example true
+                                 */
+                                withheld?: boolean;
+                                /**
+                                 * @description The task's public page.
+                                 * @example https://docs.gunspec.io/en/quality/tasks/13325
+                                 */
+                                url: string;
+                            }[];
+                        }[];
+                        pagination?: components["schemas"]["Pagination"];
+                    };
+                };
+            };
+            /** @description Your copy is current. No body is sent, and this response does not count toward the daily request allowance. */
+            304: {
+                headers: {
+                    /** @description A hash of this exact response body, for this plan. Send it back as `If-None-Match` to revalidate cheaply. It is per-response rather than per-record: two plans receive different fields for the same record and therefore different tags. To compare a record across plans, use the `version` field on the record itself. */
+                    ETag?: string;
+                    /** @description The lifetime that applied to the response you already hold. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getChangesRss: {
+        parameters: {
+            query?: {
+                /** @description Only changes to this kind of record */
+                entity?: "firearm" | "manufacturer" | "caliber" | "catalog";
+                /** @description Only this kind of change */
+                event?: "created" | "updated" | "deleted" | "merged" | "resynced";
+                /**
+                 * @description Only changes to this manufacturer's firearms, or to the manufacturer itself
+                 * @example glock
+                 */
+                manufacturer?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An RSS 2.0 document of the newest changes */
+            200: {
+                headers: {
+                    "X-Daily-Limit": components["headers"]["DailyLimit"];
+                    "X-Daily-Remaining": components["headers"]["DailyRemaining"];
+                    "X-Daily-Reset": components["headers"]["DailyReset"];
+                    "X-Monthly-Limit": components["headers"]["MonthlyLimit"];
+                    "X-Monthly-Remaining": components["headers"]["MonthlyRemaining"];
+                    "X-Monthly-Reset": components["headers"]["MonthlyReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/rss+xml": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listMyChanges: {
+        parameters: {
+            query?: {
+                /** @description Page number, from 1 to 10,000 */
+                page?: components["parameters"]["page"];
+                /** @description Items per page (max 100) */
+                per_page?: components["parameters"]["per_page"];
+                /**
+                 * @description Entries on or after this ISO date or UTC instant, or after this `seq`
+                 * @example 2026-10-01
+                 */
+                since?: string;
+                /** @description Entries on or before this ISO date (the whole day) or UTC instant */
+                until?: string;
+                /** @description Only this kind of change */
+                event?: "created" | "updated" | "deleted" | "merged" | "resynced";
+                /**
+                 * @description Only changes to this manufacturer's firearms, or to the manufacturer itself
+                 * @example glock
+                 */
+                manufacturer?: string;
+                /** @description Newest first, or oldest first for reading forward from a `seq` */
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List changes to my saved firearms */
+            200: {
+                headers: {
+                    "X-Daily-Limit": components["headers"]["DailyLimit"];
+                    "X-Daily-Remaining": components["headers"]["DailyRemaining"];
+                    "X-Daily-Reset": components["headers"]["DailyReset"];
+                    "X-Monthly-Limit": components["headers"]["MonthlyLimit"];
+                    "X-Monthly-Remaining": components["headers"]["MonthlyRemaining"];
+                    "X-Monthly-Reset": components["headers"]["MonthlyReset"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Always true on a successful response. Every error carries `false` and an `error` object instead.
+                         * @example true
+                         */
+                        success: boolean;
+                        /** @description One page of results. Use `pagination` to walk the rest. */
+                        data: {
+                            /**
+                             * @description The entry's position in the feed. Increases with every entry; store the highest you have read and pass it as `since` to continue from there.
+                             * @example 48213
+                             */
+                            seq?: number;
+                            /**
+                             * @description What kind of record changed. `catalog` is a `resynced` entry, which belongs to no one record.
+                             * @example firearm
+                             * @enum {string}
+                             */
+                            entity?: "firearm" | "manufacturer" | "caliber" | "catalog";
+                            /**
+                             * @description The record's id, for `GET /v1/{entity}s/{id}`. Null on a `resynced` entry.
+                             * @example glock-19-gen5
+                             */
+                            id?: string | null;
+                            /**
+                             * @description `created`, `updated`, `deleted`, `merged` (folded into the record named by `mergedInto`), or `resynced`: too many records changed at once to list, so re-read what you hold.
+                             * @example updated
+                             * @enum {string}
+                             */
+                            event?: "created" | "updated" | "deleted" | "merged" | "resynced";
+                            /**
+                             * @description When the change was recorded, ISO 8601 UTC.
+                             * @example 2026-10-20T03:15:00Z
+                             */
+                            at?: string;
+                            /**
+                             * @description The record's `version` after the change. Null for a removal.
+                             * @example 8c1f3a90d24b
+                             */
+                            version?: string | null;
+                            /**
+                             * @description For `merged`, the id of the record it was folded into. An old id also answers with that record.
+                             * @example null
+                             */
+                            mergedInto?: string | null;
+                            /**
+                             * @description The record's name when it changed, kept after it is removed.
+                             * @example Glock 19 Gen5
+                             */
+                            name?: string | null;
+                            /** @description The maker of a firearm, or the manufacturer itself, when it changed. */
+                            manufacturer?: {
+                                /**
+                                 * @description Manufacturer id.
+                                 * @example glock
+                                 */
+                                id: string;
+                                /**
+                                 * @description Manufacturer name.
+                                 * @example Glock
+                                 */
+                                name: string | null;
+                            } | null;
+                            /** @description For `updated`, the fields that moved. Null when the change happened before an earlier version of the record had been kept, so it is known to have changed and no more. */
+                            fields?: {
+                                /**
+                                 * @description The field as the record names it; a nested field is a dotted path.
+                                 * @example barrelLengthMm
+                                 */
+                                field: string;
+                                /**
+                                 * @description The value before the change. Null when the field was empty.
+                                 * @example 102
+                                 */
+                                before: unknown;
+                                /**
+                                 * @description The value after the change. Null when the field was emptied.
+                                 * @example 106
+                                 */
+                                after: unknown;
+                                /**
+                                 * @description Present and true when a long value was cut to its start; the record holds the rest.
+                                 * @example true
+                                 */
+                                truncated?: boolean;
+                                /**
+                                 * @description Present and true when your plan does not include this field: it moved, and `before` and `after` are null.
+                                 * @example true
+                                 */
+                                withheld?: boolean;
+                            }[] | null;
+                            /**
+                             * @description For `resynced`, how many records the rewrite touched.
+                             * @example null
+                             */
+                            changedCount?: number | null;
+                            /** @description A firearm's current pictures, for showing the entry. Empty for a removed record and for other kinds of record. */
+                            images?: {
+                                /**
+                                 * @description Image id.
+                                 * @example 812
+                                 */
+                                id?: number;
+                                /**
+                                 * @description Where to fetch it.
+                                 * @example https://api.gunspec.io/v1/firearms/glock-19-gen5/images/812
+                                 */
+                                url?: string;
+                                /**
+                                 * @description What kind of picture it is.
+                                 * @example render
+                                 */
+                                kind?: string;
+                                /**
+                                 * @description Alternative text.
+                                 * @example Glock 19 Gen5, left side
+                                 */
+                                alt?: string | null;
+                                /**
+                                 * @description Width in pixels.
+                                 * @example 1600
+                                 */
+                                width?: number | null;
+                                /**
+                                 * @description Height in pixels.
+                                 * @example 900
+                                 */
+                                height?: number | null;
+                            }[];
+                            /** @description The quality tasks behind the change, at most three, newest first: the task on the same record and field whose fix or accepted answer closed it, up to two days after or sixty days before the change. Empty when none is linked. */
+                            tasks?: {
+                                /**
+                                 * @description The task's number, for `GET /v1/data/tasks/{id}`.
+                                 * @example 13325
+                                 */
+                                number: number | null;
+                                /**
+                                 * @description The task's key.
+                                 * @example contradiction:quality.firearm-loaded-weight-fits-empty:a-762
+                                 */
+                                key: string;
+                                /**
+                                 * @description What kind of task it is.
+                                 * @example contradiction
+                                 */
+                                kind: string;
+                                /**
+                                 * @description The quality check that raised it.
+                                 * @example firearm-loaded-weight-fits-empty
+                                 */
+                                check: string | null;
+                                /**
+                                 * @description The check's name, readable.
+                                 * @example Firearm loaded weight fits empty
+                                 */
+                                title: string;
+                                /**
+                                 * @description What the check found on this record, in one sentence.
+                                 * @example Empty 3.60 kg, loaded 4.00 kg, a difference of 400 g; 30 rounds and a magazine should add 466 to 1065 g.
+                                 */
+                                why: string | null;
+                                /**
+                                 * @description `fixed` where the record was corrected so the check no longer finds it; otherwise how an accepted answer ended.
+                                 * @example fixed
+                                 * @enum {string}
+                                 */
+                                outcome: "fixed" | "resolved" | "unverifiable" | "not_a_fault";
+                                /**
+                                 * @description When the task closed.
+                                 * @example 2026-10-20T21:05:20Z
+                                 */
+                                closedAt: string | null;
+                                /** @description What the research found: the value a source states and the page, or why the value was removed. Null when nothing was recorded, or when the task is withheld. */
+                                finding: {
+                                    /**
+                                     * @description `found`: a source states the value now on the record. `removed`: no source states it, so it was taken off. The others are the answer a person accepted.
+                                     * @example removed
+                                     * @enum {string}
+                                     */
+                                    verdict: "found" | "removed" | "not_a_fault" | "unverifiable" | "resolved";
+                                    /**
+                                     * @description The reasoning, cut to a few sentences.
+                                     * @example Neither page gives a loaded weight, so the record's 4000 g is unsourced. Loaded is nulled.
+                                     */
+                                    summary: string | null;
+                                    /**
+                                     * @description The value the source states, where one was found.
+                                     * @example null
+                                     */
+                                    value: unknown;
+                                    /** @description The page the finding rests on. */
+                                    source: {
+                                        /**
+                                         * @description The page.
+                                         * @example https://example.com/spec
+                                         */
+                                        url: string;
+                                        /**
+                                         * @description The words on the page, where quoted.
+                                         * @example null
+                                         */
+                                        quote: string | null;
+                                    } | null;
+                                    /**
+                                     * @description `redback` when our research agent's answer was accepted; null when the team's fix closed it.
+                                     * @example null
+                                     * @enum {string|null}
+                                     */
+                                    agent: "redback" | null;
+                                } | null;
+                                /**
+                                 * @description Present and true when every field the task concerns is above your plan: `finding` is null and `why` is the check's rule.
+                                 * @example true
+                                 */
+                                withheld?: boolean;
+                                /**
+                                 * @description The task's public page.
+                                 * @example https://docs.gunspec.io/en/quality/tasks/13325
+                                 */
+                                url: string;
                             }[];
                         }[];
                         pagination?: components["schemas"]["Pagination"];
