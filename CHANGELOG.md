@@ -2,6 +2,79 @@
 
 All notable changes to `@buun_group/gunspec-sdk`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows [Semantic Versioning](https://semver.org/).
 
+## 0.21.0 (2026-12-23)
+
+
+### Added
+
+* a firearm's other names and merged ids work everywhere the API takes one (b1c4cdf)
+* action types for hand-cranked, volley and rotating-drum guns (ca11e0d)
+* blank-firing category, plus catalogue#66 pointer (contradictions, empty figures) (ff482c1)
+* catalogue change feed with field diffs, /v1/changes, RSS and webhook changes (1bdf04f)
+* confidence and completeness reported apart on /v1/data/confidence (f90da77)
+* credit readers whose reports correct the catalogue (fcd68d7)
+* discovery dedupe, catalogue change feed (/v1/changes, What's new, portal and staff pages) (e6b6051)
+* each catalogue change names the quality task behind it and why (2c679fa)
+* mixed materials name each piece with its own material (f6b6088)
+* name a scanned book by its title in a record's sources (5287617)
+* passkeys for customers and staff, More from Buun Group, standards 2.13.0 [skip ci] (620b1c8)
+* pick the records baseline from the catalogue's commits, and see what it would apply (685fca7)
+* reader credit for accepted reports, and a resolver that finds families (d873aed)
+* record-keeps-its-quoted-figures, a tripwire for sourced figures moved in silence (93e5318)
+* record-quotes-still-on-their-page, reading quoted maker pages again (ce5fd3d)
+* resolver answers families, names with words between, and parts (2369663)
+* rights on media and PNG copies of SVG assets (4256084)
+* **sdk:** gunspec_firearm_image, one firearm picture as base64 under a byte limit (5a82c42)
+* **sdk:** OAuth helpers, access tokens, media rights, changes and releases (e5a0e12)
+* weight with an empty magazine, and a labelled empty-weight estimate (c79e7a0)
+
+
+### Fixed
+
+* cookie banner close, Python SDK docstring, and PR #30 (data-quality review) (73a5416)
+* describe MaterialPart.piece so the spec field test passes (ab1ec9b)
+* **sdk:** python types mirror the spec, and the TypeScript SDK goes to 0.18.0 (67d69c3)
+* **sdk:** python types mirror the spec, and the TypeScript SDK goes to 0.18.0 (c6af034)
+* **sdk:** typeScript types carry nonFirearm and credit, so 0.18.0 can publish (82f88f7)
+* **sdk:** typeScript types carry nonFirearm and credit, so 0.18.0 can publish (f97baa2)
+
+## 0.20.0 (2026-12-23)
+
+
+### Added
+
+* a firearm's other names and merged ids work everywhere the API takes one (b1c4cdf)
+* action types for hand-cranked, volley and rotating-drum guns (ca11e0d)
+* blank-firing category, plus catalogue#66 pointer (contradictions, empty figures) (ff482c1)
+* catalogue change feed with field diffs, /v1/changes, RSS and webhook changes (1bdf04f)
+* confidence and completeness reported apart on /v1/data/confidence (f90da77)
+* credit readers whose reports correct the catalogue (fcd68d7)
+* discovery dedupe, catalogue change feed (/v1/changes, What's new, portal and staff pages) (e6b6051)
+* each catalogue change names the quality task behind it and why (2c679fa)
+* mixed materials name each piece with its own material (f6b6088)
+* name a scanned book by its title in a record's sources (5287617)
+* passkeys for customers and staff, More from Buun Group, standards 2.13.0 [skip ci] (620b1c8)
+* pick the records baseline from the catalogue's commits, and see what it would apply (685fca7)
+* reader credit for accepted reports, and a resolver that finds families (d873aed)
+* record-keeps-its-quoted-figures, a tripwire for sourced figures moved in silence (93e5318)
+* record-quotes-still-on-their-page, reading quoted maker pages again (ce5fd3d)
+* resolver answers families, names with words between, and parts (2369663)
+* rights on media and PNG copies of SVG assets (4256084)
+* **sdk:** gunspec_firearm_image, one firearm picture as base64 under a byte limit (5a82c42)
+* **sdk:** OAuth helpers, access tokens, media rights, changes and releases (e5a0e12)
+* stop discovery filing known models, editions and accessories as new firearms (4db424d)
+* weight with an empty magazine, and a labelled empty-weight estimate (c79e7a0)
+
+
+### Fixed
+
+* cookie banner close, Python SDK docstring, and PR #30 (data-quality review) (73a5416)
+* describe MaterialPart.piece so the spec field test passes (ab1ec9b)
+* **sdk:** python types mirror the spec, and the TypeScript SDK goes to 0.18.0 (67d69c3)
+* **sdk:** python types mirror the spec, and the TypeScript SDK goes to 0.18.0 (c6af034)
+* **sdk:** typeScript types carry nonFirearm and credit, so 0.18.0 can publish (82f88f7)
+* **sdk:** typeScript types carry nonFirearm and credit, so 0.18.0 can publish (f97baa2)
+
 ## 0.19.0 (2026-12-23)
 
 
