@@ -37,6 +37,20 @@ export interface ProvenanceSourceKind {
   basis: 'declared' | 'maker' | 'rule' | 'unclassified';
   /** The words the site was classed on, where a person recorded them. */
   evidence: string | null;
+  /**
+   * The printed work when `url` is a scan of a book, manual or catalogue in a library; null for any
+   * other page. `kind` is then the work's, not the library's.
+   */
+  book: ProvenanceBook | null;
+}
+
+/** The printed work a cited page is a scan of. */
+export interface ProvenanceBook {
+  title: string;
+  /** The printed year; null when the work does not state it. */
+  year: number | null;
+  /** The library holding the scan. */
+  library: string;
 }
 
 /** One data-quality task on a record, as the record's provenance lists it. */

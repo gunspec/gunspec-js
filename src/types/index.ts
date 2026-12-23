@@ -158,6 +158,7 @@ export type {
   Provenance,
   ProvenanceCheck,
   ProvenanceChecks,
+  ProvenanceBook,
   ProvenanceSourceKind,
   CaseShape,
   CaseMaterial,

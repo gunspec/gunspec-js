@@ -2,6 +2,13 @@
 
 All notable changes to `@buun_group/gunspec-sdk`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows [Semantic Versioning](https://semver.org/).
 
+## 0.19.0 (2026-12-23)
+
+
+### Added
+
+* name a scanned book by its title in a record's sources (5287617)
+
 ## 0.18.1 (2026-12-20)
 
 

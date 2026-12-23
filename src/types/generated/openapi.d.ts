@@ -4192,7 +4192,8 @@ export interface components {
              *         "rank": 0,
              *         "tier": "authority",
              *         "basis": "declared",
-             *         "evidence": null
+             *         "evidence": null,
+             *         "book": null
              *       }
              *     ]
              */
@@ -4224,6 +4225,21 @@ export interface components {
                  * @example null
                  */
                 evidence: string | null;
+                /** @description The printed work when `url` is a scan of a book, manual or catalogue in a library such as the Internet Archive; null for any other page. `kind` is then the work's, not the library's. */
+                book: {
+                    /** @example A Basic Manual of Military Small Arms */
+                    title: string;
+                    /**
+                     * @description The printed year; null when the work does not state it.
+                     * @example 1942
+                     */
+                    year: number | null;
+                    /**
+                     * @description The library holding the scan.
+                     * @example Internet Archive
+                     */
+                    library: string;
+                } | null;
             }[];
             /**
              * @description The strongest kind among the citations, or null when nothing is cited. `manufacturer` or `standards_body` means a figure can be checked against an authority; `retailer` or `community` alone means the record is still supported by copies of copies.
@@ -12722,7 +12738,7 @@ export interface operations {
                         data: {
                             /**
                              * @description Firearms in the catalog.
-                             * @example 8749
+                             * @example 8707
                              */
                             total_firearms?: number;
                             /**
@@ -12903,7 +12919,7 @@ export interface operations {
                         data: {
                             /**
                              * @description Total records matching the query across every page.
-                             * @example 8749
+                             * @example 8707
                              */
                             total?: number;
                             /**
@@ -13671,7 +13687,7 @@ export interface operations {
                             firearms?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8749
+                                 * @example 8707
                                  */
                                 total?: number;
                                 /**
@@ -13687,7 +13703,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8749
+                                         * @example 8707
                                          */
                                         filled?: number;
                                         /**
@@ -13702,7 +13718,7 @@ export interface operations {
                             calibers?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8749
+                                 * @example 8707
                                  */
                                 total?: number;
                                 /**
@@ -13718,7 +13734,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8749
+                                         * @example 8707
                                          */
                                         filled?: number;
                                         /**
@@ -13733,7 +13749,7 @@ export interface operations {
                             manufacturers?: {
                                 /**
                                  * @description Total records matching the query across every page.
-                                 * @example 8749
+                                 * @example 8707
                                  */
                                 total?: number;
                                 /**
@@ -13749,7 +13765,7 @@ export interface operations {
                                     [key: string]: {
                                         /**
                                          * @description How many rows carry a value for this field.
-                                         * @example 8749
+                                         * @example 8707
                                          */
                                         filled?: number;
                                         /**
@@ -13860,7 +13876,7 @@ export interface operations {
                                 entity?: string;
                                 /**
                                  * @description How many records that catalog holds.
-                                 * @example 8749
+                                 * @example 8707
                                  */
                                 total?: number;
                                 /** @description Keyed by kind: `silhouette`, `photo`, `render`, `model`, `schematic`. Each carries `records`, `assets` and `coveragePct`. */
